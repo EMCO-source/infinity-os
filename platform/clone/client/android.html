@@ -1,0 +1,27 @@
+<!doctype html><html lang="ar" dir="ltr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>INFINITY OS — Android</title>
+<style>
+:root{--gold:#d4af37}
+html,body{margin:0;padding:0;width:100vw;height:100dvh;background:#000;overflow:hidden}
+#wait{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+ color:var(--gold);font-family:'Cairo','Segoe UI',sans-serif;font-weight:700;font-size:16px;
+ letter-spacing:2px}
+</style></head><body>
+<div id="wait">INFINITY OS</div>
+<script>
+const t=localStorage.getItem('inf_token');
+const inQs=new URLSearchParams(location.search);
+const pkg=inQs.get('pkg')||'';
+const clone=/^[A-Za-z0-9_-]{1,40}$/.test(inQs.get('clone')||'')?inQs.get('clone'):'';
+inQs.delete('pkg');inQs.delete('clone');
+const extra=inQs.toString();
+// pkg set -> /launch (server starts the app once, then shows the stream); no pkg -> plain stream page
+const src=pkg
+ ? 'https://panel.infinityos.de5.net/launch?pkg='+encodeURIComponent(pkg)+(clone?'&clone='+encodeURIComponent(clone):'')+'&t='+encodeURIComponent(t||'')
+ : 'https://panel.infinityos.de5.net/?t='+encodeURIComponent(t||'')+(extra?'&'+extra:'');
+fetch('/api/me',{headers:t?{Authorization:'Bearer '+t}:{}})
+ .then(r=>{if(r.status!==200){location.replace('/login');}else{location.replace(src);}})
+ .catch(()=>location.replace('/login'));
+</script>
+</body></html>
