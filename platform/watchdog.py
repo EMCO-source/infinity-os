@@ -40,6 +40,8 @@ class Watchdog:
         if alive and not stream_ok and self.restart_stream:
             self.restart_stream(entry)           # leased devices: log session impact
             result = "restarted_stream"
+        elif alive:
+            result = "stream_down"     # adb fine, stream port closed, no restart command configured
         else:
             result = "adb_down"
         if n >= self.max_tries:
