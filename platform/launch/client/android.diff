@@ -1,0 +1,15 @@
+--- android.orig.html	2026-12-01 16:50:55.800421887 +0200
++++ android.html	2026-12-01 16:51:00.847407116 +0200
+@@ -15,8 +15,10 @@
+ const pkg=inQs.get('pkg')||'';
+ inQs.delete('pkg');
+ const extra=inQs.toString();
+-const src='https://panel.infinityos.de5.net/?pkg='+encodeURIComponent(pkg)
+- +'&t='+encodeURIComponent(t||'')+(extra?'&'+extra:'');
++// pkg set -> /launch (server starts the app once, then shows the stream); no pkg -> plain stream page
++const src=pkg
++ ? 'https://panel.infinityos.de5.net/launch?pkg='+encodeURIComponent(pkg)+'&t='+encodeURIComponent(t||'')
++ : 'https://panel.infinityos.de5.net/?t='+encodeURIComponent(t||'')+(extra?'&'+extra:'');
+ fetch('/api/me',{headers:t?{Authorization:'Bearer '+t}:{}})
+  .then(r=>{if(r.status!==200){location.replace('/login');}else{location.replace(src);}})
+  .catch(()=>location.replace('/login'));
