@@ -1,0 +1,11 @@
+{
+  "devices": [
+    {"id": "dev-redroid-1", "kind": "redroid", "adb": "127.0.0.1:5555",
+     "stream": {"host": "127.0.0.1", "scrcpy_port": 8886},
+     "labels": ["emulated"], "state": "free"},
+    {"id": "dev-redroid-2", "kind": "redroid", "adb": "127.0.0.1:5556",
+     "stream": {"host": "127.0.0.1", "scrcpy_port": 8887},
+     "labels": ["emulated"], "state": "free"}
+  ],
+  "sessions": {}
+}
