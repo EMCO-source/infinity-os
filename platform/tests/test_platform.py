@@ -2,7 +2,7 @@ import json, os, shutil, sys, tempfile, threading, socket, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 tmp = tempfile.mkdtemp()
 os.environ["FAKE_DIR"] = tmp
-os.environ["ADB"] = os.path.join(os.path.dirname(__file__), "fake_adb.sh")
+os.environ["ADB"] = "sh " + os.path.join(os.path.dirname(__file__), "fake_adb.sh")
 import adapters; adapters.ADB = os.environ["ADB"]
 from registry import Registry
 from router import Router, NoDeviceFree
@@ -65,7 +65,20 @@ class T(unittest.TestCase):
         self.s1.close()                                     # stream for a dies
         self.assertEqual(w.run_once()["a"], "restarted_stream"); self.assertEqual(restarted, ["a"])
         self.assertEqual(w.run_once()["a"], "unhealthy"); self.assertEqual(self.reg.get("a")["state"], "unhealthy")
+        w2 = Watchdog(self.reg, restart_stream=None, backoff=0, now=lambda: self.now[0])
+        self.reg.set_state("a", "free")
+        self.assertEqual(w2.run_once()["a"], "stream_down")
         open(os.path.join(tmp, "SERIAL2.down"), "w").close() # b adb offline
         self.assertEqual(w.run_once()["b"], "adb_down")
+
+class CRLF(unittest.TestCase):
+    def test_crlf_output(self):
+        d = tempfile.mkdtemp(); p = os.path.join(d, "crlf_adb.sh")
+        open(p, "w").write("#!/bin/sh\nprintf 'ok\\r\\n'\n")
+        adapters.ADB = "sh " + p
+        try:
+            self.assertTrue(adapters.AdbDevice({"id": "x", "adb": "emulator-5554"}).is_alive())
+        finally:
+            adapters.ADB = os.environ["ADB"]
 
 if __name__ == "__main__": unittest.main(verbosity=2)
