@@ -1,0 +1,243 @@
+<!doctype html><html lang="ar"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#050403">
+<title>INFINITY OS</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#d4af37;--gold2:#f1d77a;--gold3:#8a6d12;--bg:#050403;--s1:#0c0a09;--s2:#1c1917;--s3:#292524;--line:rgba(212,175,55,.16);--line2:rgba(212,175,55,.32);--tx:#efeae0;--tx2:#a8a29e;--tx3:#78716c;--on:#0c0a09;--glass:rgba(18,15,10,.62);--glow:rgba(212,175,55,.16);--grid:rgba(212,175,55,.05);--dockh:76px}
+body.light{--gold:#8a6a00;--gold2:#6f5400;--gold3:#c9b878;--bg:#f7f3e6;--s1:#fffdf6;--s2:#f1ead6;--s3:#e4d9b8;--line:rgba(138,106,0,.2);--line2:rgba(138,106,0,.38);--tx:#2a2412;--tx2:#6b5f3a;--tx3:#8f8358;--on:#fffdf6;--glass:rgba(255,253,246,.72);--glow:rgba(138,106,0,.14);--grid:rgba(138,106,0,.07)}
+*{box-sizing:border-box;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--tx);font-family:'Cairo',system-ui,sans-serif;font-size:15px;line-height:1.5;overflow-x:hidden}
+button{font-family:inherit}
+/* backdrop: halftone paper in gold-on-black */
+.bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.bg:before{content:"";position:absolute;inset:-40px;background:radial-gradient(circle,rgba(212,175,55,.16) 1.4px,transparent 1.8px) 0 0/22px 22px;-webkit-mask-image:radial-gradient(75% 55% at 50% 22%,#000,transparent);mask-image:radial-gradient(75% 55% at 50% 22%,#000,transparent);animation:dots 14s linear infinite}
+@keyframes dots{to{background-position:22px 22px}}
+.burst{position:absolute;color:var(--gold);opacity:.10;animation:spin 40s linear infinite}
+.b1{width:420px;height:420px;top:-150px;right:-130px}.b2{width:300px;height:300px;bottom:70px;left:-120px;animation-duration:55s;animation-direction:reverse;opacity:.08}
+@keyframes spin{to{transform:rotate(360deg)}}
+.orb{display:none}
+@media(prefers-reduced-motion:reduce){.bg:before,.burst,.app,.app .ic,.hero .i{animation:none!important}}
+/* layout */
+#app{position:relative;z-index:1;max-width:1000px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 26px) 16px calc(var(--dockh) + env(safe-area-inset-bottom) + 52px)}
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:26px}
+.logo{font-weight:900;line-height:1;color:var(--gold);text-align:center}
+.logo .i{font-size:46px;display:inline-block;animation:bob 3.2s ease-in-out infinite}.logo .s{font-size:14px;letter-spacing:8px;margin-top:4px;padding-inline-start:8px}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-5px) rotate(2deg)}}
+.hi{margin-top:12px;font-size:13px;font-weight:600;color:var(--tx2);padding:0 14px;height:32px;display:inline-flex;align-items:center;border:1.5px solid var(--line2);border-radius:999px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card{border:1.5px solid var(--line2);border-radius:20px;background:rgba(12,10,6,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:16px 14px 26px}
+.sec{display:flex;align-items:baseline;justify-content:center;gap:10px;margin:2px 6px 4px}
+.sec h2{margin:0;font:italic 800 24px/1.2 'Cairo',sans-serif;color:var(--tx);letter-spacing:-.01em}
+.sec .cnt{font-size:13px;color:var(--tx3);font-weight:500}
+.sub{text-align:center;margin:0 6px 22px;color:var(--tx3);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:26px 8px;justify-items:center;justify-content:center}
+.app{display:flex;flex-direction:column;align-items:center;gap:12px;cursor:pointer;text-align:center;font-size:12px;color:var(--tx2);width:92px;animation:pop .55s cubic-bezier(.2,.9,.3,1.35) both;animation-delay:calc(var(--n,0)*28ms)}
+@keyframes pop{from{opacity:0;transform:translateY(18px) scale(.8) rotate(-4deg)}to{opacity:1;transform:none}}
+.app sakuga-button{display:block}
+.app sakuga-button .ic{display:flex;align-items:center;justify-content:center;width:46px;height:46px;color:var(--gold)}
+.app sakuga-button .ic svg{width:34px;height:34px;fill:currentColor}
+.app .ic .ltr{font:italic 900 28px/1 'Cairo',sans-serif}
+.app sakuga-button::part(button){display:flex;align-items:center;justify-content:center;width:72px;height:72px;line-height:0;font-size:0;padding:0;border-radius:22px;background:#0b0905;color:var(--gold);box-shadow:5px 6px 0 #5e4a10;border-width:2.6px;border-color:var(--gold);transition:box-shadow .15s}
+.app:hover sakuga-button::part(button){box-shadow:7px 8px 0 #5e4a10}
+.app .nm{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-style:italic;letter-spacing:-.01em}
+.app:nth-child(3n) .ic svg{animation:idle 4.2s ease-in-out infinite}.app:nth-child(3n+1) .ic svg{animation:idle 5s ease-in-out -1.5s infinite}
+@keyframes idle{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px) scale(1.06)}}
+.empty{grid-column:1/-1;padding:26px;border:1.5px dashed var(--line2);border-radius:18px;color:var(--tx2);text-align:center;width:100%}
+/* dock */
+#dock{position:fixed;z-index:45;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));display:flex;align-items:stretch;gap:2px;padding:6px;border-radius:26px;background:#0b0905;border:2.6px solid var(--gold);box-shadow:5px 6px 0 #5e4a10,0 22px 40px -14px rgba(0,0,0,.9);max-width:calc(100vw - 24px)}
+body.light #dock{background:var(--s1)}
+#dock button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:58px;height:54px;padding:0;background:transparent;border:0;border-radius:18px;color:var(--tx2);font-size:10.5px;font-weight:700;font-style:italic;cursor:pointer;transition:color .2s,background .2s,transform .25s cubic-bezier(.2,.9,.3,1.6)}
+#dock button svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s cubic-bezier(.2,.9,.3,1.6)}
+#dock button:hover{color:var(--gold2)}#dock button:hover svg{transform:translateY(-3px) scale(1.12) rotate(-4deg)}
+#dock button:active{transform:scaleY(.82) scaleX(1.1)}
+#dock button.on{color:#0c0a09;background:var(--gold)}
+#dock .sep{width:2px;margin:10px 4px;background:var(--line2);border-radius:2px}
+@media(max-width:380px){#dock button{width:52px}}
+/* menu + sheets */
+#menu{position:fixed;display:none;min-width:180px;background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--line2);border-radius:16px;padding:6px;z-index:50;box-shadow:0 24px 50px -10px rgba(0,0,0,.9)}
+#menu div{padding:10px 14px;border-radius:10px;cursor:pointer;font-size:14px;color:var(--tx)}
+#menu div:hover{background:var(--glow);color:var(--gold)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:none;align-items:flex-end;justify-content:center;z-index:40}
+.sheet.show{display:flex;animation:fade .25s both}
+.sheet>div{background:linear-gradient(180deg,rgba(30,24,12,.96),rgba(10,8,5,.98));border:1px solid var(--line2);border-bottom:0;border-radius:28px 28px 0 0;border-width:2.6px;border-color:var(--gold);width:min(900px,100%);max-height:84vh;overflow:auto;padding:12px 20px calc(var(--dockh) + env(safe-area-inset-bottom) + 34px);animation:up .38s cubic-bezier(.2,.9,.3,1.05) both;box-shadow:0 -30px 80px -30px var(--glow)}
+body.light .sheet>div{background:var(--s1)}
+.sheet>div:before{content:"";display:block;width:44px;height:4px;border-radius:4px;background:var(--line2);margin:0 auto 18px}
+@keyframes up{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}@keyframes fade{from{opacity:0}to{opacity:1}}
+.sheet h3{margin:0 0 16px;font:italic 800 24px/1.2 'Cairo',sans-serif;color:var(--tx)}
+.tools{display:flex;flex-direction:column;gap:12px;margin-bottom:22px;align-items:stretch}
+.tools sakuga-input{--sk-input-width:100%;width:100%;display:block}
+.tools sakuga-tabs{display:block;max-width:100%;overflow-x:auto;scrollbar-width:none;padding:2px}
+.tools sakuga-tabs::-webkit-scrollbar{display:none}
+.row{padding:14px 16px;margin-bottom:10px;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:16px;font-size:14px;color:var(--tx2)}
+.row b{color:var(--gold);font-weight:700;word-break:break-all}
+.row.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+/* sakuga colours: gold on black */
+:root{--sk-card:#d4af37;--sk-ink:#0c0a09;--sk-dim:#8a7a2e;--sk-soft:#6b5514;--sk-pri:#d4af37;--sk-pri-ink:#0c0a09;--sk-acc:#f1d77a;--sk-track:#292524;--sk-r:999px;--sk-bw:1.5px;--sk-sh:0 0 0 transparent;--sk-btn-line:#d4af37;--sk-alt-line:rgba(212,175,55,.35);--sk-alt-sh:0 0 0 transparent;--sk-on-pri:#0c0a09}
+sakuga-input,sakuga-tabs,sakuga-tooltip{--sk-card:#0b0905;--sk-ink:#d4af37;--sk-dim:#a8a29e;--sk-soft:#5e4a10;--sk-sh:5px 6px 0 #5e4a10;--sk-btn-line:#d4af37;--sk-alt-line:#d4af37;--sk-track:#2a2310;--sk-r:14px;--sk-bw:2.6px;--sk-tick:#d4af37;--sk-fill:#d4af37}
+sakuga-button::part(button){font:italic 800 14px/1.2 'Cairo',system-ui,sans-serif;font-style:normal;letter-spacing:0;padding:10px 20px;color:#0c0a09}
+sakuga-button[variant=secondary]::part(button){background:rgba(255,255,255,.04);color:var(--tx);border-color:var(--line2)}
+sakuga-toast{--sk-card:#0b0905;--sk-ink:#d4af37;--sk-soft:#5e4a10;position:fixed;left:50%;bottom:calc(var(--dockh) + env(safe-area-inset-bottom) + 28px);transform:translateX(-50%);z-index:60}
+</style></head><body>
+<div class="bg"><svg class="burst b1" viewBox="-100 -100 200 200"><polygon fill="currentColor" points="0,-100 12,-40 50,-86 38,-28 90,-50 48,-6 100,10 46,24 82,70 30,46 28,98 4,50 -22,94 -20,42 -72,76 -42,22 -98,12 -48,-8 -86,-52 -34,-30 -48,-90 -10,-42"/></svg><svg class="burst b2" viewBox="-100 -100 200 200"><polygon fill="currentColor" points="0,-100 12,-40 50,-86 38,-28 90,-50 48,-6 100,10 46,24 82,70 30,46 28,98 4,50 -22,94 -20,42 -72,76 -42,22 -98,12 -48,-8 -86,-52 -34,-30 -48,-90 -10,-42"/></svg></div>
+<div id="app">
+ <div class="hero">
+  <div class="logo"><div class="i">♾️</div><div class="s">SAM</div></div>
+  <div class="hi" id="hi"></div>
+ </div>
+ <div class="card">
+  <div class="sec"><h2 id="crumb">تطبيقاتي</h2><span class="cnt" id="cnt"></span></div>
+  <p class="sub">اضغط أي تطبيق عشان يفتح · اضغط مطوّل للخيارات</p>
+  <div class="grid" id="grid"></div>
+ </div>
+</div>
+
+<nav id="dock">
+ <button id="d-home" class="on" onclick="goHome()"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>الرئيسية</span></button>
+ <button id="d-store" onclick="openStore()"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><path d="M17.25 13.5v7.5M13.5 17.25H21"/></svg><span>المتجر</span></button>
+ <button id="d-owner" onclick="openOwner()"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.2-6.5 8-6.5s7 2 8 6.5"/></svg><span>حسابي</span></button>
+ <button id="d-and" onclick="location.href='/android'"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg><span>أندرويد</span></button>
+ <i class="sep"></i>
+ <button onclick="toggleTheme()"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg><span>المظهر</span></button>
+ <button onclick="logout()"><svg viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></svg><span>خروج</span></button>
+</nav>
+
+<div id="menu"></div>
+<div class="sheet" id="store" onclick="if(event.target===this)closeSheets()"><div>
+ <h3>المتجر · Apps &amp; Store</h3>
+ <div class="tools">
+  <sakuga-input id="q" label="بحث" type="search" placeholder="ابحث عن تطبيق"></sakuga-input>
+  <sakuga-tabs id="tabs" label="التصنيفات">
+   <option value="all">الكل</option><option value="social">تواصل</option><option value="media">ترفيه</option><option value="tools">أدوات</option><option value="money">مال</option>
+  </sakuga-tabs>
+ </div>
+ <div class="grid" id="sgrid"></div>
+</div></div>
+<div class="sheet" id="owner" onclick="if(event.target===this)closeSheets()"><div id="ownerbody"></div></div>
+<sakuga-toast id="toast" duration="1.8"></sakuga-toast>
+<script src="/sakuga/button.js"></script><script src="/sakuga/toast.js"></script><script src="/sakuga/tabs.js"></script><script src="/sakuga/input.js"></script><script src="/sakuga/tooltip.js"></script>
+<script>
+const T=localStorage.getItem('inf_token');if(!T)location.href='/login.html';
+const USER=localStorage.getItem('inf_user')||'';
+const STORE=[
+['WhatsApp','com.whatsapp','','g'],['Telegram','org.telegram.messenger','','b'],['Instagram','com.instagram.android','','p'],
+['TikTok','com.zhiliaoapp.musically','','k'],['Facebook','com.facebook.katana','','b'],['X','com.twitter.android','','k'],
+['Snapchat','com.snapchat.android','','y'],['YouTube','com.google.android.youtube','','r'],['Netflix','com.netflix.mediaclient','','r'],
+['Spotify','com.spotify.music','','g'],['Chrome','com.android.chrome','','b'],['Gmail','com.google.android.gm','','r'],
+['Maps','com.google.android.apps.maps','','g'],['Uber','com.ubercab','','k'],['Cash App','com.squareup.cash','','g'],
+['PayPal','com.paypal.android.p2pmobile','','b'],['Bitget','com.bitget.exchange','','b'],['Kraken','com.kraken.invest.app','','p'],
+['Discord','com.discord','','p'],['Reddit','com.reddit.frontpage','','o'],['Pinterest','com.pinterest','','r'],
+['LinkedIn','com.linkedin.android','','b'],['Zoom','us.zoom.videomeetings','','b'],['Drive','com.google.android.apps.docs','','y']];
+const SLUG={'com.whatsapp':'whatsapp','org.telegram.messenger':'telegram','com.instagram.android':'instagram','com.zhiliaoapp.musically':'tiktok','com.facebook.katana':'facebook','com.twitter.android':'x','com.snapchat.android':'snapchat','com.google.android.youtube':'youtube','com.netflix.mediaclient':'netflix','com.spotify.music':'spotify','com.android.chrome':'googlechrome','com.google.android.gm':'gmail','com.google.android.apps.maps':'googlemaps','com.ubercab':'uber','com.squareup.cash':'cashapp','com.paypal.android.p2pmobile':'paypal','com.discord':'discord','com.reddit.frontpage':'reddit','com.pinterest':'pinterest','com.linkedin.android':'linkedin','us.zoom.videomeetings':'zoom','com.google.android.apps.docs':'googledrive'};
+const CAT={'com.whatsapp':'social','org.telegram.messenger':'social','com.instagram.android':'social','com.zhiliaoapp.musically':'media','com.facebook.katana':'social','com.twitter.android':'social','com.snapchat.android':'social','com.google.android.youtube':'media','com.netflix.mediaclient':'media','com.spotify.music':'media','com.android.chrome':'tools','com.google.android.gm':'tools','com.google.android.apps.maps':'tools','com.ubercab':'tools','com.squareup.cash':'money','com.paypal.android.p2pmobile':'money','com.bitget.exchange':'money','com.kraken.invest.app':'money','com.discord':'social','com.reddit.frontpage':'social','com.pinterest':'media','com.linkedin.android':'social','us.zoom.videomeetings':'tools','com.google.android.apps.docs':'tools'};
+const FOLDER='<svg viewBox="0 0 24 24"><path d="M3 6.5A2.5 2.5 0 015.5 4h4l2 2.5h7A2.5 2.5 0 0121 9v8.5a2.5 2.5 0 01-2.5 2.5h-13A2.5 2.5 0 013 17.5z"/></svg>';
+const ICONS={};
+function loadIcon(slug){
+ if(!slug)return Promise.resolve(null);
+ if(!ICONS[slug])ICONS[slug]=fetch('https://cdn.jsdelivr.net/npm/simple-icons@13/icons/'+slug+'.svg').then(r=>r.ok?r.text():null).then(t=>t&&/<svg/.test(t)?t.replace(/<title>.*?<\/title>/,''):null).catch(()=>null);
+ return ICONS[slug];
+}
+function paintIcon(box,pkg,name){
+ const l=document.createElement('span');l.className='ltr';l.textContent=(name||'?').trim().charAt(0).toUpperCase();box.appendChild(l);
+ loadIcon(SLUG[pkg]).then(svg=>{if(svg)box.innerHTML=svg});
+}
+let S={apps:[],folders:[],theme:'dark',emu:null},cur=null,menuTarget=null;
+const uid=()=>Math.random().toString(36).slice(2,9);
+const $=id=>document.getElementById(id);
+function toast(t){const e=$('toast');if(e&&e.show)e.show(t)}
+async function load(){
+ try{const r=await fetch('/api/state',{headers:{Authorization:'Bearer '+T}});
+  if(r.status==401){logout(true);return}
+  const d=(await r.json()).data||{};S=Object.assign(S,d);
+ }catch(e){const l=localStorage.getItem('inf_s_'+USER);if(l)S=Object.assign(S,JSON.parse(l))}
+ S.apps=(S.apps||[]).filter(a=>a&&typeof a==='object'&&a.name);S.folders=(S.folders||[]).filter(f=>f&&f.name);
+ if(!S.seeded24){STORE.forEach(a=>{if(!S.apps.some(x=>x.pkg===a[1]&&!x.cloneOf))S.apps.push(mk(a))});S.seeded24=true;save()}
+ applyTheme();render();
+}
+function mk(a,extra){return Object.assign({id:uid(),name:a[0],pkg:a[1],icon:a[2],c:a[3],folder:null},extra||{})}
+let timer=null;
+function save(){localStorage.setItem('inf_s_'+USER,JSON.stringify(S));clearTimeout(timer);
+ timer=setTimeout(()=>fetch('/api/state',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+T},body:JSON.stringify({data:S})}),400)}
+function applyTheme(){document.body.classList.toggle('light',S.theme==='light');localStorage.setItem('inf_theme',S.theme)}
+function toggleTheme(){S.theme=S.theme==='light'?'dark':'light';applyTheme();save()}
+function tile(o,isF,n){
+ const d=document.createElement('div');d.className='app'+(isF?' folder':'');d.style.setProperty('--n',n||0);
+ d.innerHTML='<sakuga-button><span class="ic"></span></sakuga-button><div class="nm"></div>';
+ const ic=d.querySelector('.ic');
+ if(isF)ic.innerHTML=FOLDER;else paintIcon(ic,o.pkg,o.name);
+ d.querySelector('.nm').textContent=o.name;
+ let pt=null,long=false;
+ const start=e=>{long=false;pt=setTimeout(()=>{long=true;showMenu(o,isF,e)},500)};
+ const end=()=>clearTimeout(pt);
+ d.addEventListener('touchstart',start,{passive:true});d.addEventListener('touchend',end);d.addEventListener('touchmove',end);
+ d.addEventListener('mousedown',start);d.addEventListener('mouseup',end);d.addEventListener('mouseleave',end);
+ d.addEventListener('contextmenu',e=>{e.preventDefault();clearTimeout(pt);long=true;showMenu(o,isF,e)});
+ d.addEventListener('click',()=>{if(long){long=false;return}isF?(cur=o.id,render()):launch(o)});
+ return d;
+}
+function render(){
+ const g=$('grid');g.innerHTML='';let n=0;
+ $('hi').textContent=USER||'INFINITY OS';
+ $('crumb').textContent=cur?(S.folders.find(f=>f.id===cur)||{}).name:'تطبيقاتي';
+ if(!cur)S.folders.forEach(f=>g.appendChild(tile(f,true,n++)));
+ S.apps.filter(a=>(a.folder||null)===cur).forEach(a=>g.appendChild(tile(a,false,n++)));
+ $('cnt').textContent=g.children.length+' apps';
+ if(!g.children.length)g.innerHTML='<div class="empty">فاضي. افتح المتجر وضيف تطبيقات.</div>';
+}
+function dockOn(id){['d-home','d-store','d-owner'].forEach(k=>$(k).classList.toggle('on',k===id))}
+function goHome(){cur=null;closeSheets();hideMenu();render();scrollTo({top:0,behavior:'smooth'})}
+function launch(a){setTimeout(()=>{location.href='/android?pkg='+encodeURIComponent(a.pkg||'')},550)}
+function showMenu(o,isF,e){
+ menuTarget={o,isF};const m=$('menu');
+ const items=isF?[['إعادة تسمية','rename']]:[['نسخ التطبيق · Clone','clone'],['إعادة تسمية','rename'],['مجلد جديد','folder'],['نقل','move']];
+ m.innerHTML='';items.forEach(([l,k])=>{const d=document.createElement('div');d.textContent=l;d.onclick=ev=>{ev.stopPropagation();act(k)};m.appendChild(d)});
+ const p=(e.touches&&e.touches[0])||e;m.style.left=Math.max(10,Math.min(p.clientX||80,innerWidth-200))+'px';m.style.top=Math.max(10,Math.min(p.clientY||80,innerHeight-230))+'px';m.style.display='block';
+}
+function hideMenu(){$('menu').style.display='none'}
+addEventListener('click',e=>{if(!$('menu').contains(e.target))hideMenu()});
+addEventListener('touchstart',e=>{if(!$('menu').contains(e.target))hideMenu()},{passive:true});
+function act(k){
+ const {o,isF}=menuTarget;hideMenu();
+ if(k==='clone'){S.apps.push(Object.assign({},o,{id:uid(),name:o.name+' 2',cloneOf:o.id}));toast('تم النسخ')}
+ if(k==='rename'){const n=prompt('الاسم',o.name);if(n&&n.trim())o.name=n.trim()}
+ if(k==='folder'){const n=prompt('اسم المجلد','مجلد جديد');if(n&&n.trim()){const f={id:uid(),name:n.trim()};S.folders.push(f);o.folder=f.id}}
+ if(k==='move'){
+  const names=['0: الرئيسية'].concat(S.folders.map((f,i)=>(i+1)+': '+f.name)).join('\n');
+  const v=prompt('انقل إلى (رقم):\n'+names,'0');if(v===null)return;
+  const i=parseInt(v);if(i===0)o.folder=null;else if(S.folders[i-1])o.folder=S.folders[i-1].id;
+ }
+ save();render();
+}
+function closeSheets(){$('store').classList.remove('show');$('owner').classList.remove('show');dockOn('d-home')}
+let sCat='all',sQ='';
+function storeGrid(){
+ const g=$('sgrid');g.innerHTML='';let n=0;
+ STORE.filter(a=>(sCat==='all'||CAT[a[1]]===sCat)&&(!sQ||a[0].toLowerCase().includes(sQ))).forEach(a=>{
+  const d=document.createElement('div');d.className='app';d.style.setProperty('--n',n++);
+  d.innerHTML='<sakuga-button><span class="ic"></span></sakuga-button><div class="nm"></div>';paintIcon(d.querySelector('.ic'),a[1],a[0]);d.querySelector('.nm').textContent=a[0];
+  d.onclick=()=>{
+   if(!S.apps.some(x=>x.pkg===a[1]&&!x.cloneOf)){S.apps.push(mk(a));save();render();toast(a[0]+' ✓')}
+   setTimeout(()=>{location.href='/android?pkg='+encodeURIComponent(a[1])+'&store=1'},550);
+  };
+  g.appendChild(d)});
+ if(!g.children.length)g.innerHTML='<div class="empty">مفيش نتائج</div>';
+}
+function openStore(){
+ $('owner').classList.remove('show');dockOn('d-store');storeGrid();$('store').classList.add('show');
+}
+$('tabs').addEventListener('change',e=>{sCat=e.detail.value;storeGrid()});
+$('q').addEventListener('input',()=>{sQ=($('q').value||'').trim().toLowerCase();storeGrid()});
+function openOwner(){
+ $('store').classList.remove('show');dockOn('d-owner');
+ $('ownerbody').innerHTML='<h3>حسابي · Owner</h3><div class="row top"><span>الحساب</span><b id="oe"></b></div><div class="row">بياناتك محفوظة على سيرفرنا لحسابك فقط، وبترجع زي ما سبتها.</div><div class="row">الدخول بباسورد مشفر (PBKDF2)، مع حد للمحاولات. ما بنشاركش بياناتك مع حد.</div><div class="row top"><span>مسح كل بياناتك المحفوظة</span><sakuga-button variant="secondary" onclick="wipe()">مسح</sakuga-button></div>';
+ $('oe').textContent=USER;$('owner').classList.add('show');
+}
+async function wipe(){if(!confirm('تمسح كل بياناتك المحفوظة؟'))return;S={apps:[],folders:[],theme:S.theme,emu:null};
+ await fetch('/api/state',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+T},body:JSON.stringify({data:S})});localStorage.removeItem('inf_s_'+USER);closeSheets();await load()}
+function logout(){localStorage.removeItem('inf_token');localStorage.removeItem('inf_user');location.href='/login.html'}
+load();
+// notice from the stream gateway after a failed app launch (/launch redirects here)
+(function(){const p=new URLSearchParams(location.search),n=p.get('notice');if(!n)return;
+ const msg=n==='not_installed'?'التطبيق مش متسطّب في الأندرويد لسه · not installed yet':'مقدرناش نفتح التطبيق · could not open the app';
+ setTimeout(()=>toast(msg),700);history.replaceState(null,'',location.pathname)})();
+</script></body></html>
