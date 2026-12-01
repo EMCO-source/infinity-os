@@ -1,0 +1,28 @@
+--- home.orig.html	2026-12-01 17:12:09.279906982 +0200
++++ home.html	2026-12-01 17:12:16.300648901 +0200
+@@ -186,7 +186,7 @@
+ }
+ function dockOn(id){['d-home','d-store','d-owner'].forEach(k=>$(k).classList.toggle('on',k===id))}
+ function goHome(){cur=null;closeSheets();hideMenu();render();scrollTo({top:0,behavior:'smooth'})}
+-function launch(a){setTimeout(()=>{location.href='/android?pkg='+encodeURIComponent(a.pkg||'')},550)}
++function launch(a){setTimeout(()=>{location.href='/android?pkg='+encodeURIComponent(a.pkg||'')+(a.cloneId?'&clone='+encodeURIComponent(a.cloneId):'')},550)}
+ function showMenu(o,isF,e){
+  menuTarget={o,isF};const m=$('menu');
+  const items=isF?[['إعادة تسمية','rename'],['مسح','delete']]:[['نسخ التطبيق · Clone','clone'],['إعادة تسمية','rename'],['مجلد جديد','folder'],['نقل','move'],['مسح','delete']];
+@@ -198,7 +198,7 @@
+ addEventListener('touchstart',e=>{if(!$('menu').contains(e.target))hideMenu()},{passive:true});
+ function act(k){
+  const {o,isF}=menuTarget;hideMenu();
+- if(k==='clone'){S.apps.push(Object.assign({},o,{id:uid(),name:o.name+' 2',cloneOf:o.id}));toast('تم النسخ')}
++ if(k==='clone'){S.apps.push(Object.assign({},o,{id:uid(),name:o.name+' 2',cloneOf:o.id,cloneId:'c'+uid()}));toast('تم النسخ · نسخة حقيقية بيانات منفصلة')}
+  if(k==='delete'){
+   // tile removal only: the Android app stays installed (uninstall is a separate explicit action)
+   if(isF){if(!confirm('مسح المجلد "'+o.name+'"؟ التطبيقات اللي جواه هترجع للرئيسية.'))return;
+@@ -245,6 +245,6 @@
+ load();
+ // notice from the stream gateway after a failed app launch (/launch redirects here)
+ (function(){const p=new URLSearchParams(location.search),n=p.get('notice');if(!n)return;
+- const msg=n==='not_installed'?'التطبيق مش متسطّب في الأندرويد لسه · not installed yet':'مقدرناش نفتح التطبيق · could not open the app';
++ const msg=n==='clone_limit'?'وصلت للحد الأقصى من النسخ الحقيقية (3) · clone limit reached':n==='not_installed'?'التطبيق مش متسطّب في الأندرويد لسه · not installed yet':'مقدرناش نفتح التطبيق · could not open the app';
+  setTimeout(()=>toast(msg),700);history.replaceState(null,'',location.pathname)})();
+ </script></body></html>
