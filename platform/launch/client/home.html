@@ -189,7 +189,7 @@ function goHome(){cur=null;closeSheets();hideMenu();render();scrollTo({top:0,beh
 function launch(a){setTimeout(()=>{location.href='/android?pkg='+encodeURIComponent(a.pkg||'')},550)}
 function showMenu(o,isF,e){
  menuTarget={o,isF};const m=$('menu');
- const items=isF?[['إعادة تسمية','rename']]:[['نسخ التطبيق · Clone','clone'],['إعادة تسمية','rename'],['مجلد جديد','folder'],['نقل','move']];
+ const items=isF?[['إعادة تسمية','rename'],['مسح','delete']]:[['نسخ التطبيق · Clone','clone'],['إعادة تسمية','rename'],['مجلد جديد','folder'],['نقل','move'],['مسح','delete']];
  m.innerHTML='';items.forEach(([l,k])=>{const d=document.createElement('div');d.textContent=l;d.onclick=ev=>{ev.stopPropagation();act(k)};m.appendChild(d)});
  const p=(e.touches&&e.touches[0])||e;m.style.left=Math.max(10,Math.min(p.clientX||80,innerWidth-200))+'px';m.style.top=Math.max(10,Math.min(p.clientY||80,innerHeight-230))+'px';m.style.display='block';
 }
@@ -199,6 +199,13 @@ addEventListener('touchstart',e=>{if(!$('menu').contains(e.target))hideMenu()},{
 function act(k){
  const {o,isF}=menuTarget;hideMenu();
  if(k==='clone'){S.apps.push(Object.assign({},o,{id:uid(),name:o.name+' 2',cloneOf:o.id}));toast('تم النسخ')}
+ if(k==='delete'){
+  // tile removal only: the Android app stays installed (uninstall is a separate explicit action)
+  if(isF){if(!confirm('مسح المجلد "'+o.name+'"؟ التطبيقات اللي جواه هترجع للرئيسية.'))return;
+   S.apps.forEach(x=>{if(x.folder===o.id)x.folder=null});S.folders=S.folders.filter(f=>f.id!==o.id);if(cur===o.id)cur=null}
+  else{if(!confirm('مسح "'+o.name+'" من الشاشة؟ التطبيق نفسه هيفضل متسطّب في الأندرويد.'))return;
+   S.apps=S.apps.filter(x=>x.id!==o.id)}
+  toast('تم المسح')}
  if(k==='rename'){const n=prompt('الاسم',o.name);if(n&&n.trim())o.name=n.trim()}
  if(k==='folder'){const n=prompt('اسم المجلد','مجلد جديد');if(n&&n.trim()){const f={id:uid(),name:n.trim()};S.folders.push(f);o.folder=f.id}}
  if(k==='move'){
