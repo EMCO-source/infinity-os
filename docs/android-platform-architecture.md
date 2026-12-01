@@ -50,6 +50,9 @@ The gateway takes its target from the registry entry bound to the session, not f
 - Persistence for returning users (saved state) is a later option: per-user redroid data volume, or none on physical devices.
 - Queueing: if no device is free, return a queue position. No overbooking.
 
+### Finding: Google registration is per device (2026-12-01)
+A clone of the live redroid /data did not carry Google's Play services registration. gsf, gms and vending booted and Play Store 54.4.11 installed with the same signature as live, yet the Play Integrity checker returned PLAY_STORE_NOT_FOUND, so no verdict. Conclusion: registration is not portable across clones. This supports one device per session and a device registry, and means every newly attached device, virtual or physical, needs its own Google registration step before it is marked free. The registry should track a `registered` flag per device.
+
 ## 5. Pooling
 Registry holds all devices with `state` in `free | leased | resetting | unhealthy | disabled`. Operator can disable a device. Pools are label filters, for example `emulated` (free tier, any apps) and `certified` (paid tier, real phones). The two have different capacity and price.
 
