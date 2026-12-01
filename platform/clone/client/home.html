@@ -151,7 +151,8 @@ async function load(){
   const d=(await r.json()).data||{};S=Object.assign(S,d);
  }catch(e){const l=localStorage.getItem('inf_s_'+USER);if(l)S=Object.assign(S,JSON.parse(l))}
  S.apps=(S.apps||[]).filter(a=>a&&typeof a==='object'&&a.name);S.folders=(S.folders||[]).filter(f=>f&&f.name);
- if(!S.seeded24){STORE.forEach(a=>{if(!S.apps.some(x=>x.pkg===a[1]&&!x.cloneOf))S.apps.push(mk(a))});S.seeded24=true;save()}
+ if(!S.seeded24){STORE.forEach(a=>{if(!S.apps.some(x=>x.pkg===a[1]&&!x.cloneOf))S.apps.push(mk(a))});S.seeded24=true}
+ if(!S.seeded25){if(!S.apps.some(x=>x.name==='Strix'&&!x.cloneOf))S.apps.push({id:uid(),name:'Strix',pkg:'',icon:'',c:'p',folder:null,url:'https://app.strix.ai/'});S.seeded25=true;save()}
  applyTheme();render();
 }
 function mk(a,extra){return Object.assign({id:uid(),name:a[0],pkg:a[1],icon:a[2],c:a[3],folder:null},extra||{})}
@@ -186,7 +187,7 @@ function render(){
 }
 function dockOn(id){['d-home','d-store','d-owner'].forEach(k=>$(k).classList.toggle('on',k===id))}
 function goHome(){cur=null;closeSheets();hideMenu();render();scrollTo({top:0,behavior:'smooth'})}
-function launch(a){setTimeout(()=>{location.href='/android?pkg='+encodeURIComponent(a.pkg||'')+(a.cloneId?'&clone='+encodeURIComponent(a.cloneId):'')},550)}
+function launch(a){setTimeout(()=>{if(a.url){location.href=a.url;return}location.href='/android?pkg='+encodeURIComponent(a.pkg||'')+(a.cloneId?'&clone='+encodeURIComponent(a.cloneId):'')},550)}
 function showMenu(o,isF,e){
  menuTarget={o,isF};const m=$('menu');
  const items=isF?[['إعادة تسمية','rename'],['مسح','delete']]:[['نسخ التطبيق · Clone','clone'],['إعادة تسمية','rename'],['مجلد جديد','folder'],['نقل','move'],['مسح','delete']];
