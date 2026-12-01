@@ -137,9 +137,9 @@ function loadIcon(slug){
  if(!ICONS[slug])ICONS[slug]=fetch('https://cdn.jsdelivr.net/npm/simple-icons@13/icons/'+slug+'.svg').then(r=>r.ok?r.text():null).then(t=>t&&/<svg/.test(t)?t.replace(/<title>.*?<\/title>/,''):null).catch(()=>null);
  return ICONS[slug];
 }
-function paintIcon(box,pkg,name){
+function paintIcon(box,pkg,name,icon){
  const l=document.createElement('span');l.className='ltr';l.textContent=(name||'?').trim().charAt(0).toUpperCase();box.appendChild(l);
- loadIcon(SLUG[pkg]).then(svg=>{if(svg)box.innerHTML=svg});
+ loadIcon(icon||SLUG[pkg]).then(svg=>{if(svg)box.innerHTML=svg});
 }
 let S={apps:[],folders:[],theme:'dark',emu:null},cur=null,menuTarget=null;
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -153,6 +153,7 @@ async function load(){
  S.apps=(S.apps||[]).filter(a=>a&&typeof a==='object'&&a.name);S.folders=(S.folders||[]).filter(f=>f&&f.name);
  if(!S.seeded24){STORE.forEach(a=>{if(!S.apps.some(x=>x.pkg===a[1]&&!x.cloneOf))S.apps.push(mk(a))});S.seeded24=true}
  if(!S.seeded25){if(!S.apps.some(x=>x.name==='Strix'&&!x.cloneOf))S.apps.push({id:uid(),name:'Strix',pkg:'',icon:'',c:'p',folder:null,url:'https://app.strix.ai/'});S.seeded25=true;save()}
+ if(!S.seeded26){[['Cash App','cashapp','https://cash.app/'],['Chime','','https://www.chime.com/sign-up/']].forEach(a=>{if(!S.apps.some(x=>x.name===a[0]&&!x.cloneOf))S.apps.push({id:uid(),name:a[0],pkg:'',icon:a[1],c:'g',folder:null,url:a[2]})});S.seeded26=true;save()}
  applyTheme();render();
 }
 function mk(a,extra){return Object.assign({id:uid(),name:a[0],pkg:a[1],icon:a[2],c:a[3],folder:null},extra||{})}
@@ -165,7 +166,7 @@ function tile(o,isF,n){
  const d=document.createElement('div');d.className='app'+(isF?' folder':'');d.style.setProperty('--n',n||0);
  d.innerHTML='<sakuga-button><span class="ic"></span></sakuga-button><div class="nm"></div>';
  const ic=d.querySelector('.ic');
- if(isF)ic.innerHTML=FOLDER;else paintIcon(ic,o.pkg,o.name);
+ if(isF)ic.innerHTML=FOLDER;else paintIcon(ic,o.pkg,o.name,o.icon);
  d.querySelector('.nm').textContent=o.name;
  let pt=null,long=false;
  const start=e=>{long=false;pt=setTimeout(()=>{long=true;showMenu(o,isF,e)},500)};
