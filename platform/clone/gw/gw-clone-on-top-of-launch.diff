@@ -1,0 +1,59 @@
+--- gw/gw.launch.py	2026-12-01 17:11:46.881891490 +0200
++++ gw/gw.clone.py	2026-12-01 17:11:46.895186755 +0200
+@@ -9,10 +9,15 @@
+     return subprocess.run(["docker","exec","ws","adb","-s",TARGET,"shell",cmd],capture_output=True,text=True,timeout=t)
+ PKG_RE=re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+")
+ COMP_RE=re.compile(r"[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+")
+-def launch(pkg):
++def launch(pkg,cid=""):
+     """-> started | not_installed | no_launcher | failed | invalid_package. Never raises."""
+     if len(pkg)>200 or not PKG_RE.fullmatch(pkg): return "invalid_package"
++    if cid:
++        if not CID_RE.fullmatch(cid): return "invalid_clone"
++        if CL is None: return "clone_unavailable"
++        return CL.launch(pkg,cid)
+     try:
++        if CL is not None and not CL.ensure_owner(): return "switch_failed"
+         if not any(l.strip().startswith("package:") for l in adb("pm path "+pkg).stdout.splitlines()): return "not_installed"
+         out=adb("cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "+pkg).stdout
+         comp=next((l for l in reversed([x.strip() for x in out.splitlines()]) if COMP_RE.fullmatch(l)),None)
+@@ -25,7 +30,15 @@
+     if m: SZ=[int(m.group(1)),int(m.group(2))]
+ except Exception: pass
+ HTML=open("/app.html","rb").read()
+-import time,urllib.request
++import time,urllib.request,sys
++sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
++try:
++    import clone as _clone
++    CL=_clone.Clones(lambda c:adb(c).stdout,os.environ.get("GW_CLONES","/storage/gw/clones.json"),sleep=time.sleep)
++    try: CL.set_max_users()
++    except Exception: pass
++except Exception: CL=None   # clones disabled; normal launch path unaffected
++CID_RE=re.compile(r"[A-Za-z0-9_-]{1,40}")
+ _ok={}
+ def valid(t):
+     if not t or len(t)>400: return False
+@@ -58,17 +71,17 @@
+             except Exception: pass
+             s.send_response(204);s.end_headers();return
+         if u.path=="/launch":
+-            pkg=g("pkg");tq=g("t");ck="inf_t=%s; Path=/; Max-Age=43200; Secure; HttpOnly; SameSite=Lax"%tq if tq and re.fullmatch(r"[A-Za-z0-9]{1,200}",tq) else None
++            pkg=g("pkg");cid=g("clone");tq=g("t");ck="inf_t=%s; Path=/; Max-Age=43200; Secure; HttpOnly; SameSite=Lax"%tq if tq and re.fullmatch(r"[A-Za-z0-9]{1,200}",tq) else None
+             if tq:  # move the token out of the URL: set cookie, redirect to the clean URL
+-                s.send_response(302);s.send_header("Location","/launch?"+urllib.parse.urlencode({k:v for k,v in (("pkg",pkg),("json",g("json"))) if v}))
++                s.send_response(302);s.send_header("Location","/launch?"+urllib.parse.urlencode({k:v for k,v in (("pkg",pkg),("clone",cid),("json",g("json"))) if v}))
+                 if ck: s.send_header("Set-Cookie",ck)
+                 s.send_header("Cache-Control","no-store");s.end_headers();return
+-            st=launch(pkg)
++            st=launch(pkg,cid)
+             if g("json"):
+                 b=_j.dumps({"status":st}).encode();s.send_response(200);s.send_header("Content-Type","application/json");s.send_header("Cache-Control","no-store");s.end_headers();s.wfile.write(b);return
+-            if st=="invalid_package": s.send_response(400);s.end_headers();return
++            if st in ("invalid_package","invalid_clone"): s.send_response(400);s.end_headers();return
+             s.send_response(302);s.send_header("Cache-Control","no-store")
+-            s.send_header("Location","/" if st=="started" else APP+"/home.html?"+urllib.parse.urlencode({"notice":"not_installed" if st=="not_installed" else "cannot_open","pkg":pkg}))
++            s.send_header("Location","/" if st=="started" else APP+"/home.html?"+urllib.parse.urlencode({"notice":st if st in ("not_installed","clone_limit") else "cannot_open","pkg":pkg}))
+             s.end_headers();return
+         pkg=g("pkg")
+         if LEGACY and re.fullmatch(r"[A-Za-z0-9_.]{1,100}",pkg):
