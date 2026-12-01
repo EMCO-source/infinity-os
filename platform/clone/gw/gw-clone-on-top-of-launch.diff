@@ -1,6 +1,6 @@
---- gw/gw.launch.py	2026-12-01 17:11:46.881891490 +0200
-+++ gw/gw.clone.py	2026-12-01 17:11:46.895186755 +0200
-@@ -9,10 +9,15 @@
+--- ../../launch/gw/gw.patched.py	2026-12-01 16:50:39.573731534 +0200
++++ gw.clone.py	2026-12-01 17:21:47.499748423 +0200
+@@ -9,23 +9,163 @@
      return subprocess.run(["docker","exec","ws","adb","-s",TARGET,"shell",cmd],capture_output=True,text=True,timeout=t)
  PKG_RE=re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+")
  COMP_RE=re.compile(r"[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+")
@@ -17,24 +17,157 @@
          if not any(l.strip().startswith("package:") for l in adb("pm path "+pkg).stdout.splitlines()): return "not_installed"
          out=adb("cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "+pkg).stdout
          comp=next((l for l in reversed([x.strip() for x in out.splitlines()]) if COMP_RE.fullmatch(l)),None)
-@@ -25,7 +30,15 @@
+         if not comp: return "no_launcher"
+         r=adb("am start -n "+comp);low=(r.stdout+r.stderr).lower()
+-        return "failed" if ("error" in low or "does not exist" in low or "exception" in low) else "started"
++        if "error" in low or "does not exist" in low or "exception" in low: return "failed"
++        return CL.verify(pkg,"am start -n "+comp) if CL is not None else "started"
+     except Exception: return "failed"
+ try:
+     m=re.search(r"(\d+)x(\d+)",adb("wm size").stdout)
      if m: SZ=[int(m.group(1)),int(m.group(2))]
  except Exception: pass
  HTML=open("/app.html","rb").read()
 -import time,urllib.request
-+import time,urllib.request,sys
-+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
++import time,urllib.request,threading
++# ---- clones (inlined from platform/clone/clone.py) ----
++PKG_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+")
++CID_RE = re.compile(r"[A-Za-z0-9_-]{1,40}")
++COMP_RE = re.compile(r"[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+")
++MAX_USERS_PROP = 4          # user 0 + 3 clones
++FIRST_CLONE_USER = 10       # secondary users start at 10; never touch below
++SETTLE_BETWEEN_SWITCHES = 5 # seconds: a switch right after another one is ignored by Android (seen on the device)
++
++class Clones:
++    def __init__(self, run, max_clones=None, sleep=time.sleep, clock=time.time):
++        self.run, self.sleep, self.clock = run, sleep, clock
++        self.max_clones = int(max_clones if max_clones is not None else os.environ.get("GW_MAX_CLONES", "3"))
++        self.lock = threading.RLock()
++        self._last_switch = None
++
++    # ---- device helpers
++    def set_max_users(self):
++        """Not persistent across Android boots: call at gateway start and before every clone launch."""
++        self.run("setprop fw.max_users %d" % MAX_USERS_PROP)
++
++    def clone_users(self):
++        """{clone_id: user_id} for users named clone-<id> (the registry)."""
++        out = self.run("pm list users")
++        return {m.group(2): int(m.group(1)) for m in re.finditer(r"UserInfo\{(\d+):clone-([A-Za-z0-9_-]+):", out)
++                if int(m.group(1)) >= FIRST_CLONE_USER}
++
++    def current_user(self):
++        m = re.search(r"\d+", self.run("am get-current-user"))
++        return int(m.group()) if m else None
++
++    def _switch(self, n, attempts=8):
++        """Switch the screen to user n. Android ignores a switch that follows another within a few seconds,
++        so wait out the settle window first and re-issue the switch until it takes."""
++        if self.current_user() == n:
++            return True
++        if self._last_switch is not None:
++            wait = SETTLE_BETWEEN_SWITCHES - (self.clock() - self._last_switch)
++            if wait > 0:
++                self.sleep(wait)
++        for _ in range(attempts):
++            self.run("am switch-user %d" % n)
++            for _ in range(4):
++                self.sleep(1)
++                if self.current_user() == n:
++                    self._last_switch = self.clock()
++                    self.sleep(2)           # transition animation, focus is null until it ends
++                    return True
++        return False
++
++    def ensure_owner(self):
++        """Back to user 0 before a normal tile launch. True if user 0 is on screen.
++        After a real switch, press HOME so the launcher has focus before the app start."""
++        with self.lock:
++            cur = self.current_user()
++            if cur in (None, 0):
++                return True
++            ok = self._switch(0)
++            if ok:
++                self.run("input keyevent 3")
++                self.sleep(1)
++            return ok
++
++    def focused(self, pkg):
++        return pkg in self.run("dumpsys window | grep mCurrentFocus")
++
++    def verify(self, pkg, restart_cmd, polls=4):
++        """started if the package has window focus; one restart if the first start was lost; else unverified."""
++        for attempt in (0, 1):
++            for _ in range(polls):
++                if self.focused(pkg):
++                    return "started"
++                self.sleep(1)
++            if attempt == 0:
++                self.run(restart_cmd)
++        return "unverified"
++
++    def _create_user(self, cid):
++        out = self.run("pm create-user clone-%s" % cid)
++        m = re.search(r"created user id (\d+)", out)
++        n = int(m.group(1)) if m else None
++        return n if n is not None and n >= FIRST_CLONE_USER else None
++
++    # ---- main entry
++    def launch(self, pkg, cid):
++        if not isinstance(pkg, str) or len(pkg) > 200 or not PKG_RE.fullmatch(pkg):
++            return "invalid_package"
++        if not isinstance(cid, str) or not CID_RE.fullmatch(cid):
++            return "invalid_clone"
++        with self.lock:
++            try:
++                return self._launch(pkg, cid)
++            except Exception:
++                return "failed"
++
++    def _has(self, n, pkg):
++        return any(l.strip().startswith("package:") for l in self.run("pm path --user %d %s" % (n, pkg)).splitlines())
++
++    def _launch(self, pkg, cid):
++        # package must exist for the owner (user 0): clones copy the install, not the data
++        if not self._has(0, pkg):
++            return "not_installed"
++        self.set_max_users()
++        users = self.clone_users()
++        n = users.get(cid)
++        if n is None:
++            if len(users) >= self.max_clones:
++                return "clone_limit"
++            n = self._create_user(cid)
++            if n is None:
++                return "failed"
++        self.run("am start-user %d" % n)
++        if not self._has(n, pkg):
++            self.run("cmd package install-existing --user %d %s" % (n, pkg))
++            if not self._has(n, pkg):
++                return "failed"
++        if not self._switch(n):
++            return "switch_failed"
++        out = self.run("cmd package resolve-activity --brief --user %d -c android.intent.category.LAUNCHER %s" % (n, pkg))
++        comp = next((l for l in reversed([x.strip() for x in out.splitlines()]) if COMP_RE.fullmatch(l)), None)
++        if not comp:
++            return "no_launcher"
++        start = "am start --user %d -n %s" % (n, comp)
++        low = self.run(start).lower()
++        if "error" in low or "does not exist" in low or "exception" in low:
++            return "failed"
++        return self.verify(pkg, start)
++
 +try:
-+    import clone as _clone
-+    CL=_clone.Clones(lambda c:adb(c).stdout,os.environ.get("GW_CLONES","/storage/gw/clones.json"),sleep=time.sleep)
++    CL=Clones(lambda c:adb(c).stdout)
 +    try: CL.set_max_users()
 +    except Exception: pass
-+except Exception: CL=None   # clones disabled; normal launch path unaffected
++except Exception: CL=None   # clones disabled; normal launch unaffected
 +CID_RE=re.compile(r"[A-Za-z0-9_-]{1,40}")
++# ---- end clones ----
  _ok={}
  def valid(t):
      if not t or len(t)>400: return False
-@@ -58,17 +71,17 @@
+@@ -58,17 +198,17 @@
              except Exception: pass
              s.send_response(204);s.end_headers();return
          if u.path=="/launch":
@@ -53,7 +186,7 @@
 +            if st in ("invalid_package","invalid_clone"): s.send_response(400);s.end_headers();return
              s.send_response(302);s.send_header("Cache-Control","no-store")
 -            s.send_header("Location","/" if st=="started" else APP+"/home.html?"+urllib.parse.urlencode({"notice":"not_installed" if st=="not_installed" else "cannot_open","pkg":pkg}))
-+            s.send_header("Location","/" if st=="started" else APP+"/home.html?"+urllib.parse.urlencode({"notice":st if st in ("not_installed","clone_limit") else "cannot_open","pkg":pkg}))
++            s.send_header("Location","/" if st in ("started","unverified") else APP+"/home.html?"+urllib.parse.urlencode({"notice":st if st in ("not_installed","clone_limit") else "cannot_open","pkg":pkg}))
              s.end_headers();return
          pkg=g("pkg")
          if LEGACY and re.fullmatch(r"[A-Za-z0-9_.]{1,100}",pkg):
