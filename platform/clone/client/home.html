@@ -152,7 +152,7 @@ async function load(){
  }catch(e){const l=localStorage.getItem('inf_s_'+USER);if(l)S=Object.assign(S,JSON.parse(l))}
  S.apps=(S.apps||[]).filter(a=>a&&typeof a==='object'&&a.name);S.folders=(S.folders||[]).filter(f=>f&&f.name);
  if(!S.seeded24){STORE.forEach(a=>{if(!S.apps.some(x=>x.pkg===a[1]&&!x.cloneOf))S.apps.push(mk(a))});S.seeded24=true}
- if(!S.seeded25){if(!S.apps.some(x=>x.name==='Strix'&&!x.cloneOf))S.apps.push({id:uid(),name:'Strix',pkg:'',icon:'',c:'p',folder:null,url:'https://app.strix.ai/'});S.seeded25=true;save()}
+ if(!S.seeded28){S.apps=S.apps.filter(x=>!(x.name==='Strix'&&x.url&&x.url.indexOf('strix.ai')>=0));S.seeded28=true;save()}
  if(!S.seeded26){[['Cash App','cashapp','https://cash.app/'],['Chime','','https://www.chime.com/sign-up/']].forEach(a=>{if(!S.apps.some(x=>x.name===a[0]&&!x.cloneOf))S.apps.push({id:uid(),name:a[0],pkg:'',icon:a[1],c:'g',folder:null,url:a[2]})});S.seeded26=true;save()}
  if(!S.seeded27){if(!S.apps.some(x=>x.name==='Cash App Web'&&!x.cloneOf))S.apps.push({id:uid(),name:'Cash App Web',pkg:'',icon:'cashapp',c:'g',folder:null,url:'https://cash.app/'});S.seeded27=true;save()}
  applyTheme();render();
