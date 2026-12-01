@@ -8,7 +8,7 @@ Status: OPEN research requirement. Written 2026-12-01 from verified sources. Pen
 |---|---|---|
 | redroid container (current) | Tested, fails | Our run of Play Integrity API Checker: BASIC, DEVICE, STRONG all fail (2026-12-01). Only empirical result so far. |
 | Waydroid, Android-x86 | Theory only | Same verdict rules; community reports of failure (https://www.reddit.com/r/waydroid/comments/1s6nrti/play_integrity_on_waydroid/ ). Not tested by us. |
-| Cuttlefish (Google's virtual device) | PENDING test (section 5) | Official docs: virtual device for testing, runs on Linux x86/ARM64 and cloud, needs KVM: https://source.android.com/docs/devices/cuttlefish , https://source.android.com/docs/devices/cuttlefish/get-started |
+| Cuttlefish (Google's virtual device) | UNTESTABLE on our host: needs KVM, and our VM has no /dev/kvm or vmx/svm flags | Official docs: virtual device for testing, runs on Linux x86/ARM64 and cloud, needs KVM: https://source.android.com/docs/devices/cuttlefish , https://source.android.com/docs/devices/cuttlefish/get-started |
 | Official Android SDK emulator, Google Play image | PENDING test (section 5) | https://developer.android.com/studio/run/managing-avds |
 | Google Play Games on PC emulator | Not applicable | The only environment Google lists for MEETS_VIRTUAL_INTEGRITY, and only for games: https://developer.android.com/games/playgames/integrity |
 | Real stock phone (USB/adb host, tunnel) | Not tested, no hardware yet | The route the verdict text describes: genuine certified device. Needs an owned spare phone at $0. |
@@ -38,26 +38,29 @@ Not found officially: which Play Integrity level Cash App or Chime enforce. UNVE
 - Cuttlefish docs describe testing use, not production certification.
 
 ## 5. Additional $0 empirical tests (runbooks for the VM agent)
-Precondition for both: nothing in the live stack is touched. Use a separate directory and ports. Check disk first (`df -h /`, need at least 15 GB free for either; stop if not). Check KVM: `grep -c -w "vmx\|svm" /proc/cpuinfo` must be non-zero and `ls /dev/kvm` must exist (on GCE this needs nested virtualization enabled on the instance, which may not be possible on the current VM; if not, record "KVM unavailable" as the result and stop). Sources: https://android.googlesource.com/device/google/cuttlefish/
+Host facts (reported by the VM agent, 2026-12-01): no /dev/kvm, no vmx/svm CPU flags, about 5.9 GB RAM free, about 8 GB disk free after cleanup, docker pulls work.
 
-### Test A: Cuttlefish
-1. Follow https://source.android.com/docs/devices/cuttlefish/get-started : install host packages, download a Cuttlefish image build from https://ci.android.com (a "aosp_cf_x86_64_phone" or Google-APIs build; use a build with Google Play services only if one is officially offered; otherwise record that none is).
-2. `launch_cvd --daemon`, connect with `adb`, confirm `getprop ro.build.fingerprint`.
-3. Install Play Integrity API Checker (from Play if Play exists on the build; otherwise record that the checker cannot be installed, which is itself a result).
-4. Record: Play services present (yes/no), the three verdicts, screenshot, build id, date.
-5. Stop with `stop_cvd`, delete the images.
-Expected (hypothesis only): all fail. Result: PENDING.
+Cuttlefish: NOT runnable here. Official docs say it depends on virtualization (KVM) on the host: https://source.android.com/docs/devices/cuttlefish/get-started and https://android.googlesource.com/device/google/cuttlefish/ . Recorded as untestable, not as failed.
 
-### Test B: Official SDK emulator, Google Play image
-1. Install command-line tools from https://developer.android.com/studio and `sdkmanager "system-images;android-35;google_apis_playstore;x86_64"` (use the latest stable API with a Play image; avoid API 37 images before revision 5, see https://developer.android.com/studio/run/emulator-troubleshooting ).
-2. `avdmanager create avd`, run headless: `emulator -avd NAME -no-window -gpu swiftshader_indirect` (needs KVM for usable speed).
-3. Sign in is NOT needed with the user's accounts. Use a throwaway Google account only if the checker requires one; do not use the INFINITY or personal accounts.
-4. Install Play Integrity API Checker, record the three verdicts, screenshot, image name.
-5. Delete the AVD and images.
+Precondition for every test: the live stack is not touched. Separate directory, ports and container names. Check `df -h /` first and stop if free space is under the test's need.
+
+### Test A: Official Android SDK emulator, Google Play image, x86_64, software emulation (TCG)
+Main new data point. Expect very slow boot (many minutes); allow up to 30 minutes.
+1. Install command-line tools from https://developer.android.com/studio . `sdkmanager "system-images;android-35;google_apis_playstore;x86_64"` (use a stable API with a Play image; avoid API 37 images before revision 5: https://developer.android.com/studio/run/emulator-troubleshooting ). Needs several GB of disk; if free space is under 8 GB, stop and record "disk".
+2. `avdmanager create avd -n itest -k "system-images;android-35;google_apis_playstore;x86_64"`.
+3. Run headless without acceleration: `emulator -avd itest -no-window -no-accel -gpu swiftshader_indirect -no-audio`. Without KVM the emulator may refuse to start x86_64 guests with acceleration off; if so record the exact error as the result.
+4. When `adb shell getprop sys.boot_completed` returns 1, install Play Integrity API Checker. Playing store login needs a throwaway Google account only; do not use the INFINITY, personal or server accounts. If login is not possible, record that.
+5. Record the three verdicts, screenshot, image name. Delete the AVD and images afterward.
 Expected (hypothesis only): fails DEVICE. Result: PENDING.
 
+### Test B: second redroid instance (replication)
+Same image as the live one, different name, port and data volume. Install the checker and record the three verdicts. Purpose: confirm the first result is not specific to one container. Expected: same failure. Result: PENDING.
+
+### Not runnable without KVM or hardware
+Cuttlefish, Waydroid on a KVM-less VPS kernel features (binder), and any real-device test.
+
 ### Recording format
-For each test append to docs/banking-support-test-log.md: date, stack, build/image id, KVM yes/no, Play services yes/no, BASIC/DEVICE/STRONG pass or fail, screenshot path, disk used, cleanup done.
+Append to docs/banking-support-test-log.md: date, stack, build/image id, KVM yes/no, Play services yes/no, BASIC/DEVICE/STRONG pass or fail, screenshot path, disk used, cleanup done.
 
 ## 6. Conclusion so far
 Banking-app support is unproven on any virtual stack and the only measured stack failed. A real, certified, unmodified phone is the only configuration the official documents describe as passing DEVICE. Whether Cash App or Chime accept it, and whether a hosted phone is acceptable under their terms, remain open.
