@@ -154,6 +154,7 @@ async function load(){
  if(!S.seeded24){STORE.forEach(a=>{if(!S.apps.some(x=>x.pkg===a[1]&&!x.cloneOf))S.apps.push(mk(a))});S.seeded24=true}
  if(!S.seeded25){if(!S.apps.some(x=>x.name==='Strix'&&!x.cloneOf))S.apps.push({id:uid(),name:'Strix',pkg:'',icon:'',c:'p',folder:null,url:'https://app.strix.ai/'});S.seeded25=true;save()}
  if(!S.seeded26){[['Cash App','cashapp','https://cash.app/'],['Chime','','https://www.chime.com/sign-up/']].forEach(a=>{if(!S.apps.some(x=>x.name===a[0]&&!x.cloneOf))S.apps.push({id:uid(),name:a[0],pkg:'',icon:a[1],c:'g',folder:null,url:a[2]})});S.seeded26=true;save()}
+ if(!S.seeded27){if(!S.apps.some(x=>x.name==='Cash App Web'&&!x.cloneOf))S.apps.push({id:uid(),name:'Cash App Web',pkg:'',icon:'cashapp',c:'g',folder:null,url:'https://cash.app/'});S.seeded27=true;save()}
  applyTheme();render();
 }
 function mk(a,extra){return Object.assign({id:uid(),name:a[0],pkg:a[1],icon:a[2],c:a[3],folder:null},extra||{})}
