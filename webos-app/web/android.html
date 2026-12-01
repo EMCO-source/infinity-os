@@ -1,0 +1,33 @@
+<!doctype html><html lang="ar" dir="ltr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>INFINITY OS — Android</title>
+<style>
+:root{--gold:#d4af37;--dim:#8a7a2e}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;width:100vw;height:100dvh;background:#000;overflow:hidden;
+ font-family:'Cairo','Segoe UI',sans-serif}
+iframe{width:100vw;height:100dvh;border:0;display:block;background:#000}
+#back{position:fixed;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));
+ z-index:10;padding:8px 16px;background:rgba(0,0,0,.75);border:1px solid var(--dim);border-radius:10px;
+ color:var(--gold);font-family:'Cairo',sans-serif;font-weight:700;font-size:13px;letter-spacing:1px;
+ cursor:pointer;text-decoration:none}
+#back:hover{border-color:var(--gold);box-shadow:0 0 12px rgba(212,175,55,.35)}
+</style></head><body>
+<script>
+const t=localStorage.getItem('inf_token');
+fetch('/api/me',{headers:t?{Authorization:'Bearer '+t}:{}})
+ .then(r=>{if(r.status!==200)location.replace('/login');})
+ .catch(()=>location.replace('/login'));
+const inQs=new URLSearchParams(location.search);
+const pkg=inQs.get('pkg')||'';
+inQs.delete('pkg');
+const extra=inQs.toString();
+const src='https://panel.infinityos.de5.net/?pkg='+encodeURIComponent(pkg)
+ +'&t='+encodeURIComponent(t||'')+(extra?'&'+extra:'');
+</script>
+<a id="back" href="/home.html">⌂ INFINITY OS</a>
+<iframe id="f" allow="clipboard-read; clipboard-write" allowfullscreen></iframe>
+<script>
+document.getElementById('f').src=src;
+</script>
+</body></html>

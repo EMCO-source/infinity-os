@@ -1,0 +1,49 @@
+<!doctype html><html lang="ar"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INFINITY OS</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#d4af37;--bg:#000;--card:#0a0a0a;--dim:#8a7a2e;--sub:#776c2b}
+body.light{--gold:#7a5c00;--bg:#f6f1e1;--card:#fffaf0;--dim:#b79b3a;--sub:#8a7a3e}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--gold);font-family:'Cairo',sans-serif}
+.card{background:var(--card);border:1px solid var(--dim);border-radius:18px;padding:36px;width:360px;box-shadow:0 0 50px rgba(212,175,55,.15)}
+.logo{text-align:center;font-weight:900;line-height:1}
+.logo .inf{font-size:64px}.logo .sam{font-size:22px;letter-spacing:8px;margin-top:2px}
+.tabs{display:flex;gap:8px;margin:22px 0 6px}
+.tabs button{flex:1;margin:0;padding:8px;background:transparent;color:var(--gold);border:1px solid var(--dim)}
+.tabs button.on{background:var(--gold);color:var(--bg)}
+input{width:100%;padding:11px;margin:8px 0;background:var(--bg);border:1px solid var(--dim);border-radius:10px;color:var(--gold);font-family:inherit;font-size:14px;outline:none}
+input:focus{border-color:var(--gold)}
+button{width:100%;padding:12px;margin-top:14px;background:var(--gold);color:var(--bg);border:0;border-radius:10px;font-family:inherit;font-weight:700;font-size:15px;cursor:pointer}
+#msg{min-height:20px;text-align:center;font-size:13px;color:#d33;margin-top:10px}
+#th{position:fixed;top:14px;left:14px;width:auto;padding:8px 14px;margin:0;background:transparent;color:var(--gold);border:1px solid var(--dim)}
+</style></head><body>
+<button id="th" onclick="toggleTheme()">◐</button>
+<div class="card">
+ <div class="logo"><div class="inf">♾️</div><div class="sam">SAM</div></div>
+ <div class="tabs"><button id="t1" class="on" onclick="mode('login')">دخول</button><button id="t2" onclick="mode('register')">حساب جديد</button></div>
+ <input id="u" type="email" placeholder="الإيميل / Email" autocomplete="username">
+ <input id="p" type="password" placeholder="كلمة المرور / Password" autocomplete="current-password">
+ <button id="go" onclick="go()">دخول</button><div id="msg"></div>
+</div>
+<script>
+let M='login';
+if(localStorage.getItem('inf_theme')==='light')document.body.classList.add('light');
+function toggleTheme(){document.body.classList.toggle('light');localStorage.setItem('inf_theme',document.body.classList.contains('light')?'light':'dark')}
+function mode(m){M=m;t1.className=m=='login'?'on':'';t2.className=m=='register'?'on':'';go_.textContent=m=='login'?'دخول':'تسجيل'}
+const go_=document.getElementById('go');
+async function go(){
+ const u=document.getElementById('u').value.trim(),p=document.getElementById('p').value,m=document.getElementById('msg');
+ if(!u||!p){m.textContent='أدخل البيانات';return}
+ try{
+  const r=await fetch('/api/'+M,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})});
+  const d=await r.json();
+  if(!r.ok){m.textContent=r.status==429?'محاولات كتير، استنى شوية':r.status==409?'الحساب موجود':r.status==400?'إيميل صحيح وباسورد 8 حروف على الأقل':'بيانات غير صحيحة';return}
+  localStorage.setItem('inf_token',d.token);localStorage.setItem('inf_user',d.user);
+  location.href='/home.html';
+ }catch(e){m.textContent='خطأ في الاتصال'}
+}
+document.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+if(localStorage.getItem('inf_token'))fetch('/api/me',{headers:{Authorization:'Bearer '+localStorage.getItem('inf_token')}}).then(r=>{if(r.ok)location.href='/home.html'});
+</script></body></html>
