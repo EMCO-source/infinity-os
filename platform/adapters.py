@@ -1,12 +1,19 @@
 """Device adapters. The only code that knows what kind of device it talks to.
 adb binary is configurable (ADB env var) so tests can use a fake."""
-import os, subprocess
+import os, shlex, subprocess
 
 ADB = os.environ.get("ADB", "adb")
 
+def _adb_cmd():
+    # ADB may be "adb" or "sh /path/fake_adb.sh" (no exec bit needed)
+    return shlex.split(ADB)
+
+def _clean(s):
+    return (s or "").replace("\r", "").strip()
+
 def _run(args, timeout=15):
     p = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
-    return p.returncode, (p.stdout or "").strip(), (p.stderr or "").strip()
+    return p.returncode, _clean(p.stdout), _clean(p.stderr)
 
 class AdbDevice:
     kind = "generic"
@@ -15,17 +22,17 @@ class AdbDevice:
         self.endpoint = entry["adb"]          # host:port or serial
 
     def adb(self, *args, timeout=15):
-        return _run([ADB, "-s", self.endpoint, *args], timeout)
+        return _run([*_adb_cmd(), "-s", self.endpoint, *args], timeout)
 
     def connect(self):
         if ":" in self.endpoint:
-            return _run([ADB, "connect", self.endpoint])[0] == 0
+            return _run([*_adb_cmd(), "connect", self.endpoint])[0] == 0
         return True
 
     def is_alive(self):
         try:
             rc, out, _ = self.adb("shell", "echo", "ok", timeout=8)
-            return rc == 0 and out == "ok"
+            return rc == 0 and "ok" in out.splitlines()
         except Exception:
             return False
 
