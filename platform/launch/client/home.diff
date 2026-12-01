@@ -1,0 +1,11 @@
+--- home.orig.html	2026-12-01 16:50:56.099483143 +0200
++++ home.html	2026-12-01 16:51:00.847572473 +0200
+@@ -236,4 +236,8 @@
+  await fetch('/api/state',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+T},body:JSON.stringify({data:S})});localStorage.removeItem('inf_s_'+USER);closeSheets();await load()}
+ function logout(){localStorage.removeItem('inf_token');localStorage.removeItem('inf_user');location.href='/login.html'}
+ load();
++// notice from the stream gateway after a failed app launch (/launch redirects here)
++(function(){const p=new URLSearchParams(location.search),n=p.get('notice');if(!n)return;
++ const msg=n==='not_installed'?'التطبيق مش متسطّب في الأندرويد لسه · not installed yet':'مقدرناش نفتح التطبيق · could not open the app';
++ setTimeout(()=>toast(msg),700);history.replaceState(null,'',location.pathname)})();
+ </script></body></html>
