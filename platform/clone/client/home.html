@@ -190,7 +190,7 @@ function render(){
 }
 function dockOn(id){['d-home','d-store','d-owner'].forEach(k=>$(k).classList.toggle('on',k===id))}
 function goHome(){cur=null;closeSheets();hideMenu();render();scrollTo({top:0,behavior:'smooth'})}
-function launch(a){setTimeout(()=>{if(a.url){location.href=a.url;return}location.href='/android?pkg='+encodeURIComponent(a.pkg||'')+(a.cloneId?'&clone='+encodeURIComponent(a.cloneId):'')},550)}
+function launch(a){setTimeout(()=>{if(a.url){location.href='/android?url='+encodeURIComponent(a.url);return}location.href='/android?pkg='+encodeURIComponent(a.pkg||'')+(a.cloneId?'&clone='+encodeURIComponent(a.cloneId):'')},550)}
 function showMenu(o,isF,e){
  menuTarget={o,isF};const m=$('menu');
  const items=isF?[['إعادة تسمية','rename'],['مسح','delete']]:[['نسخ التطبيق · Clone','clone'],['إعادة تسمية','rename'],['مجلد جديد','folder'],['نقل','move'],['مسح','delete']];

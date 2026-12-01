@@ -1,283 +1,285 @@
-#!/usr/bin/env python3
-"""Local controller for up to ten Android guests. Caddy authenticates all public traffic."""
-import argparse
-import hashlib
-import hmac
-import html
-import json
-import os
-import re
-import secrets
-import signal
-import shutil
-import socket
-import subprocess
-import sys
-import threading
-import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
-from urllib.parse import urlencode, urlsplit
-
-from slot import slot_info
-
-HERE = Path(__file__).resolve().parent
-PACKAGE = r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+"
-PAGE = re.compile(rf"/s/(10|[1-9])/(home|app/({PACKAGE}))")
-COMPONENT = re.compile(r"([A-Za-z0-9_.]+)/([.A-Za-z_][A-Za-z0-9_.$]*)")
-CSRF_KEY = secrets.token_bytes(32)
-WORKERS = {}
-LAST_START = {}
-LOCK = threading.Lock()
-STOPPING = threading.Event()
-
-
-def origin_value(value):
-    address = urlsplit(value)
-    if (address.scheme != "https" or not address.hostname or address.username or address.password
-            or address.path or address.query or address.fragment or address.netloc != address.netloc.lower()
-            or not re.fullmatch(r"[a-z0-9.-]+(?::[0-9]{1,5})?", address.netloc)):
-        raise ValueError("Use a lowercase HTTPS origin such as https://sam.home.arpa")
-    port = address.port  # Raises ValueError for out-of-range input.
-    if port == 0:
-        raise ValueError("Invalid HTTPS port")
-    if port == 443:
-        return f"https://{address.hostname}"
-    return value
-
-
-def csrf_token(path, interval):
-    return hmac.new(CSRF_KEY, f"{interval}:{path}".encode(), hashlib.sha256).hexdigest()
-
-
-def ensure_running(slot):
-    """Serialize first launch and allow retry after a failed emulator startup."""
-    with LOCK:
-        if STOPPING.is_set():
-            raise RuntimeError("يتم إيقاف السيرفر.")
-        process = WORKERS.get(slot)
-        if process and process.poll() is None:
-            return
-        if time.monotonic() - LAST_START.get(slot, -1000) < 30:
-            raise RuntimeError("تعذّر بدء الجهاز. راجع سجل السيرفر الخاص بالمساحة ثم حاول مرة أخرى.")
-        state_dir = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "sam-gateway"
-        state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with (state_dir / f"slot-{slot}.log").open("ab") as log:
-            WORKERS[slot] = subprocess.Popen([sys.executable, str(HERE / "slot.py"), "run", str(slot)],
-                                              stdin=subprocess.DEVNULL, stdout=log, stderr=log)
-        LAST_START[slot] = time.monotonic()
-
-
-def adb(slot, *args):
-    tool = shutil.which("adb")
-    if not tool and os.environ.get("ANDROID_HOME"):
-        tool = os.path.join(os.environ["ANDROID_HOME"], "platform-tools", "adb")
-    if not tool:
-        raise RuntimeError("أداة adb غير متاحة على السيرفر.")
-    serial = slot_info(slot)["serial"]
-    result = subprocess.run([tool, "-s", serial, *args], capture_output=True, text=True, timeout=10)
-    return result.returncode == 0, (result.stdout + result.stderr).strip()
-
-
-def viewer(slot):
-    return f"/s/{slot}/view/vnc.html?" + urlencode({
-        "path": f"s/{slot}/view/websockify", "autoconnect": "true", "resize": "scale",
-    })
-
-
-def open_guest(slot, package, action):
-    ready, boot = adb(slot, "shell", "getprop", "sys.boot_completed")
-    if not ready or boot != "1":
-        ensure_running(slot)
-        return 202, {"message": "جاري تشغيل أندرويد على السيرفر الخاص بك…"}
-    # The guest boot flag can precede startup of the selected slot's web viewer.
-    info = slot_info(slot)
-    identity_ok, emulator_name = adb(slot, "emu", "avd", "name")
-    if not identity_ok or emulator_name.splitlines()[:1] != [info["name"]]:
-        return 409, {"message": "عنوان الجهاز مشغول بمحاكي مختلف. أوقف المحاكي المتعارض قبل المتابعة."}
+import re,subprocess,urllib.parse,os,json as _j
+TARGET=os.environ.get("GW_ADB","emulator-5554")
+LEGACY=os.environ.get("GW_LEGACY_LAUNCH","1")=="1"
+APP="https://app.infinityos.de5.net"
+PH=int(os.environ.get("GW_PH","8081"));PW=int(os.environ.get("GW_PW","8082"))
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+SZ=[720,1280]
+def adb(cmd,t=20):
+    return subprocess.run(["docker","exec","ws","adb","-s",TARGET,"shell",cmd],capture_output=True,text=True,timeout=t)
+PKG_RE=re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+")
+COMP_RE=re.compile(r"[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+")
+URL_RE=re.compile(r"https://[A-Za-z0-9\-._~:/?#\[\]@!$&()*+,;=%]{1,300}$")
+def shq(x):
+    return "'"+x.replace("'","'\\''")+"'"
+def open_url(url):
+    """Open an https URL in Chromium on user 0. -> started | invalid_url | failed. Never raises."""
+    if not isinstance(url,str) or not URL_RE.fullmatch(url): return "invalid_url"
     try:
-        with socket.create_connection(("127.0.0.1", info["web"]), timeout=1):
-            pass
-    except OSError:
-        ensure_running(slot)
-        return 202, {"message": "جاري تجهيز عارض شاشة الجهاز…"}
-    if action == "home" or not package:
-        arguments = ["-a", "android.intent.action.MAIN", "-c", "android.intent.category.HOME"]
-    elif action == "store":
-        arguments = ["-a", "android.intent.action.VIEW", "-d", f"market://details?id={package}",
-                     "-p", "com.android.vending"]
-    else:
-        ok, resolution = adb(slot, "shell", "cmd", "package", "resolve-activity", "--brief",
-                             "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
-                             "-p", package)
-        component = resolution.splitlines()[-1] if resolution else ""
-        match = COMPONENT.fullmatch(component)
-        if not ok or not match or match[1] != package:
-            return 409, {"message": "التطبيق غير مثبت أو لا يوفّر شاشة تشغيل. اختر المتجر أو شاشة أندرويد.",
-                         "alternatives": True}
-        # adb shell joins its arguments before invoking a shell on the guest; an activity
-        # class can legitimately contain a dollar sign. Single quotes keep it literal.
-        arguments = ["-n", "'" + component + "'"]
-    ok, output = adb(slot, "shell", "am", "start", *arguments)
-    if not ok or re.search(r"(^|\n)(error|exception|securityexception)", output, re.I):
-        return 409, {"message": "تعذّر فتح الوجهة على الجهاز. تقدر تفتح شاشة أندرويد.",
-                     "alternatives": bool(package)}
-    return 200, {"viewer": viewer(slot)}
+        if CL is not None and not CL.ensure_owner(): return "switch_failed"
+        r=adb("am start -a android.intent.action.VIEW -d "+shq(url)+" org.chromium.chrome");low=(r.stdout+r.stderr).lower()
+        if "error" in low or "does not exist" in low or "exception" in low: return "failed"
+        return "started"
+    except Exception: return "failed"
+def launch(pkg,cid=""):
+    """-> started | not_installed | no_launcher | failed | invalid_package. Never raises."""
+    if len(pkg)>200 or not PKG_RE.fullmatch(pkg): return "invalid_package"
+    if cid:
+        if not CID_RE.fullmatch(cid): return "invalid_clone"
+        if CL is None: return "clone_unavailable"
+        return CL.launch(pkg,cid)
+    try:
+        if CL is not None and not CL.ensure_owner(): return "switch_failed"
+        if not any(l.strip().startswith("package:") for l in adb("pm path "+pkg).stdout.splitlines()): return "not_installed"
+        out=adb("cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "+pkg).stdout
+        comp=next((l for l in reversed([x.strip() for x in out.splitlines()]) if COMP_RE.fullmatch(l)),None)
+        if not comp: return "no_launcher"
+        r=adb("am start -n "+comp);low=(r.stdout+r.stderr).lower()
+        if "error" in low or "does not exist" in low or "exception" in low: return "failed"
+        return CL.verify(pkg,"am start -n "+comp) if CL is not None else "started"
+    except Exception: return "failed"
+try:
+    m=re.search(r"(\d+)x(\d+)",adb("wm size").stdout)
+    if m: SZ=[int(m.group(1)),int(m.group(2))]
+except Exception: pass
+HTML=open("/app.html","rb").read()
+import time,urllib.request,threading
+# ---- clones (inlined from platform/clone/clone.py) ----
+PKG_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+")
+CID_RE = re.compile(r"[A-Za-z0-9_-]{1,40}")
+COMP_RE = re.compile(r"[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+")
+MAX_USERS_PROP = 4          # user 0 + 3 clones
+FIRST_CLONE_USER = 10       # secondary users start at 10; never touch below
+SETTLE_BETWEEN_SWITCHES = 5 # seconds: a switch right after another one is ignored by Android (seen on the device)
 
+class Clones:
+    def __init__(self, run, max_clones=None, sleep=time.sleep, clock=time.time):
+        self.run, self.sleep, self.clock = run, sleep, clock
+        self.max_clones = int(max_clones if max_clones is not None else os.environ.get("GW_MAX_CLONES", "3"))
+        self.lock = threading.RLock()
+        self._last_switch = None
 
-PAGE_STYLE = """body{margin:0;background:#20212b;color:#fff;font:18px/1.6 system-ui,sans-serif;
-display:grid;place-items:center;min-height:100svh}main{box-sizing:border-box;width:min(92%,460px);
-padding:24px;border-radius:20px;background:#2d4354}h1{margin:0}p{overflow-wrap:anywhere}
-button{font:inherit;background:#fed7a5;color:#20212b;border:0;border-radius:12px;padding:10px 16px;margin:4px}"""
-PAGE_JS = """const statusLine=document.querySelector('#status'), primary=document.querySelector('#open'),
-alternatives=document.querySelector('#alternatives'); let busy=false;
-async function launch(action){
- if(busy)return; busy=true; primary.disabled=true; alternatives.hidden=true;
- try {
-  for(let attempt=0;attempt<150;attempt++){
-   const response=await fetch(location.pathname,{method:'POST',redirect:'error',
-    headers:{'Content-Type':'application/json','X-Sam-CSRF':document.querySelector('meta[name=csrf]').content},
-    body:JSON.stringify({action})});
-   const data=await response.json();
-   if(data.viewer){location.assign(data.viewer);return;}
-   statusLine.textContent=data.message;
-   if(response.status!==202){alternatives.hidden=!data.alternatives;return;}
-   await new Promise(resolve=>setTimeout(resolve,4000));
-  }
-  statusLine.textContent='الجهاز يستغرق وقتًا أطول. اضغط للمحاولة مجددًا.';
- } catch {statusLine.textContent='تعذّر الاتصال بالسيرفر. حدّث الصفحة وحاول مرة أخرى.';}
- finally{busy=false;primary.disabled=false;}
-}
-document.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>launch(b.value)));"""
+    # ---- device helpers
+    def set_max_users(self):
+        """Not persistent across Android boots: call at gateway start and before every clone launch."""
+        self.run("setprop fw.max_users %d" % MAX_USERS_PROP)
 
+    def clone_users(self):
+        """{clone_id: user_id} for users named clone-<id> (the registry)."""
+        out = self.run("pm list users")
+        return {m.group(2): int(m.group(1)) for m in re.finditer(r"UserInfo\{(\d+):clone-([A-Za-z0-9_-]+):", out)
+                if int(m.group(1)) >= FIRST_CLONE_USER}
 
-class Controller(BaseHTTPRequestHandler):
-    def respond(self, code, data, mime):
-        self.send_response(code)
-        self.send_header("Content-Type", mime)
-        self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(data)
+    def current_user(self):
+        m = re.search(r"\d+", self.run("am get-current-user"))
+        return int(m.group()) if m else None
 
-    def json(self, code, value):
-        self.respond(code, json.dumps(value, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+    def _switch(self, n, attempts=8):
+        """Switch the screen to user n. Android ignores a switch that follows another within a few seconds,
+        so wait out the settle window first and re-issue the switch until it takes."""
+        if self.current_user() == n:
+            return True
+        if self._last_switch is not None:
+            wait = SETTLE_BETWEEN_SWITCHES - (self.clock() - self._last_switch)
+            if wait > 0:
+                self.sleep(wait)
+        for _ in range(attempts):
+            self.run("am switch-user %d" % n)
+            for _ in range(4):
+                self.sleep(1)
+                if self.current_user() == n:
+                    self._last_switch = self.clock()
+                    self.sleep(2)           # transition animation, focus is null until it ends
+                    return True
+        return False
 
-    def do_GET(self):
-        match = PAGE.fullmatch(self.path)
-        if not match:
-            self.send_error(404)
-            return
-        slot, _, package = match.groups()
-        label = html.escape(package) if package else "شاشة أندرويد"
-        token = csrf_token(self.path, int(time.time() // 1800))
-        trusted_navigation = (
-            self.headers.get("Sec-Fetch-Dest") == "document"
-            and self.headers.get("Sec-Fetch-Mode") == "navigate"
-            and self.headers.get("Sec-Fetch-Site") in ("none", "same-origin")
-        )
-        start = 'launch("launch");' if trusted_navigation else ""
-        body = f"""<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf" content="{token}">
-<title>Sam-CloudeSpace</title><style>{PAGE_STYLE}</style><main><h1>المساحة {slot}</h1>
-<p><bdi>{label}</bdi></p><button id="open" value="launch">فتح على جهازي الخاص</button>
-<p id="status" role="status"></p><div hidden id="alternatives"><button value="store">فتح Google Play</button>
-<button value="home">فتح شاشة أندرويد</button></div></main><script>{PAGE_JS}{start}</script></html>"""
-        self.respond(200, body.encode(), "text/html; charset=utf-8")
+    def ensure_owner(self):
+        """Back to user 0 before a normal tile launch. True if user 0 is on screen.
+        After a real switch, press HOME so the launcher has focus before the app start."""
+        with self.lock:
+            cur = self.current_user()
+            if cur in (None, 0):
+                return True
+            ok = self._switch(0)
+            if ok:
+                self.run("input keyevent 3")
+                self.sleep(1)
+            return ok
 
-    def do_POST(self):
-        match = PAGE.fullmatch(self.path)
-        if not match:
-            self.send_error(404)
-            return
-        interval = int(time.time() // 1800)
-        token = self.headers.get("X-Sam-CSRF", "")
-        if self.headers.get("Origin") != self.server.public_origin or not any(
-                hmac.compare_digest(token.encode(), csrf_token(self.path, t).encode()) for t in (interval, interval - 1)):
-            self.json(403, {"message": "حدّث الصفحة من عنوان السيرفر وحاول مجددًا."})
-            return
+    def focused(self, pkg):
+        return pkg in self.run("dumpsys window | grep mCurrentFocus")
+
+    def verify(self, pkg, restart_cmd, polls=4):
+        """started if the package has window focus; one restart if the first start was lost; else unverified."""
+        for attempt in (0, 1):
+            for _ in range(polls):
+                if self.focused(pkg):
+                    return "started"
+                self.sleep(1)
+            if attempt == 0:
+                self.run(restart_cmd)
+        return "unverified"
+
+    def _create_user(self, cid):
+        out = self.run("pm create-user clone-%s" % cid)
+        m = re.search(r"created user id (\d+)", out)
+        n = int(m.group(1)) if m else None
+        return n if n is not None and n >= FIRST_CLONE_USER else None
+
+    # ---- main entry
+    def launch(self, pkg, cid):
+        if not isinstance(pkg, str) or len(pkg) > 200 or not PKG_RE.fullmatch(pkg):
+            return "invalid_package"
+        if not isinstance(cid, str) or not CID_RE.fullmatch(cid):
+            return "invalid_clone"
+        with self.lock:
+            try:
+                return self._launch(pkg, cid)
+            except Exception:
+                return "failed"
+
+    def _has(self, n, pkg):
+        return any(l.strip().startswith("package:") for l in self.run("pm path --user %d %s" % (n, pkg)).splitlines())
+
+    def _launch(self, pkg, cid):
+        # package must exist for the owner (user 0): clones copy the install, not the data
+        if not self._has(0, pkg):
+            return "not_installed"
+        self.set_max_users()
+        users = self.clone_users()
+        n = users.get(cid)
+        if n is None:
+            if len(users) >= self.max_clones:
+                return "clone_limit"
+            n = self._create_user(cid)
+            if n is None:
+                return "failed"
+        self.run("am start-user %d" % n)
+        if not self._has(n, pkg):
+            self.run("cmd package install-existing --user %d %s" % (n, pkg))
+            if not self._has(n, pkg):
+                return "failed"
+        if not self._switch(n):
+            return "switch_failed"
+        out = self.run("cmd package resolve-activity --brief --user %d -c android.intent.category.LAUNCHER %s" % (n, pkg))
+        comp = next((l for l in reversed([x.strip() for x in out.splitlines()]) if COMP_RE.fullmatch(l)), None)
+        if not comp:
+            return "no_launcher"
+        start = "am start --user %d -n %s" % (n, comp)
+        low = self.run(start).lower()
+        if "error" in low or "does not exist" in low or "exception" in low:
+            return "failed"
+        return self.verify(pkg, start)
+
+try:
+    CL=Clones(lambda c:adb(c).stdout)
+    try: CL.set_max_users()
+    except Exception: pass
+except Exception: CL=None   # clones disabled; normal launch unaffected
+CID_RE=re.compile(r"[A-Za-z0-9_-]{1,40}")
+# ---- end clones ----
+_ok={}
+def valid(t):
+    if not t or len(t)>400: return False
+    n=time.time()
+    if _ok.get(t,0)>n: return True
+    try:
+        r=urllib.request.urlopen(urllib.request.Request("https://app.infinityos.de5.net/api/me",headers={"Authorization":"Bearer "+t,"User-Agent":"infinity-gw"}),timeout=6)
+        if r.status==200:
+            _ok[t]=n+60
+            if len(_ok)>200: _ok.clear();_ok[t]=n+60
+            return True
+    except Exception: pass
+    return False
+class H(BaseHTTPRequestHandler):
+    def do_GET(s):
+        u=urllib.parse.urlparse(s.path);q=urllib.parse.parse_qs(u.query)
+        g=lambda k,dv="":(q.get(k) or [dv])[0]
+        if u.path=="/auth":
+            o=urllib.parse.parse_qs(urllib.parse.urlparse(s.headers.get("X-Orig","")).query)
+            t=(o.get("t") or [""])[0]
+            if not t:
+                import http.cookies
+                try: t=http.cookies.SimpleCookie(s.headers.get("Cookie","")).get("inf_t").value
+                except Exception: t=""
+            s.send_response(204 if valid(t) else 401);s.end_headers();return
+        if u.path=="/in":
+            try:
+                a=g("a");m={k:g(k) for k in ("a","x","y","x2","y2","d","k") if g(k)}
+                handle(m)
+            except Exception: pass
+            s.send_response(204);s.end_headers();return
+        if u.path=="/launch":
+            pkg=g("pkg");cid=g("clone");url=g("url");tq=g("t");ck="inf_t=%s; Path=/; Max-Age=43200; Secure; HttpOnly; SameSite=Lax"%tq if tq and re.fullmatch(r"[A-Za-z0-9]{1,200}",tq) else None
+            if tq:  # move the token out of the URL: set cookie, redirect to the clean URL
+                s.send_response(302);s.send_header("Location","/launch?"+urllib.parse.urlencode({k:v for k,v in (("pkg",pkg),("clone",cid),("url",url),("json",g("json"))) if v}))
+                if ck: s.send_header("Set-Cookie",ck)
+                s.send_header("Cache-Control","no-store");s.end_headers();return
+            st=open_url(url) if url else launch(pkg,cid)
+            if g("json"):
+                b=_j.dumps({"status":st}).encode();s.send_response(200);s.send_header("Content-Type","application/json");s.send_header("Cache-Control","no-store");s.end_headers();s.wfile.write(b);return
+            if st in ("invalid_package","invalid_clone","invalid_url"): s.send_response(400);s.end_headers();return
+            s.send_response(302);s.send_header("Cache-Control","no-store")
+            s.send_header("Location","/" if st in ("started","unverified") else APP+"/home.html?"+urllib.parse.urlencode({"notice":st if st in ("not_installed","clone_limit") else "cannot_open","pkg":pkg}))
+            s.end_headers();return
+        pkg=g("pkg")
+        if LEGACY and re.fullmatch(r"[A-Za-z0-9_.]{1,100}",pkg):
+            adb("am start -n $(cmd package resolve-activity --brief -c android.intent.category.LAUNCHER %s | tail -1)"%pkg)
+        s.send_response(200);s.send_header("Content-Type","text/html; charset=utf-8");s.send_header("Cache-Control","no-store")
+        tq=g("t")
+        if tq and re.fullmatch(r"[A-Za-z0-9]{1,200}",tq): s.send_header("Set-Cookie","inf_t=%s; Path=/; Max-Age=43200; Secure; HttpOnly; SameSite=Lax"%tq)
+        s.end_headers();s.wfile.write(HTML)
+    def log_message(s,*a):pass
+
+import asyncio,base64,hashlib,threading,json as _j
+SH=subprocess.Popen(["docker","exec","-i","ws","adb","-s",TARGET,"shell"],stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+_lk=threading.Lock()
+def _spawn():
+    return subprocess.Popen(["docker","exec","-i","ws","adb","-s",TARGET,"shell"],stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+def sh(c):
+    global SH
+    with _lk:
         try:
-            size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size < 100 or self.headers.get_content_type() != "application/json":
-                raise ValueError
-            data = json.loads(self.rfile.read(size))
-            if not isinstance(data, dict) or data.get("action") not in ("launch", "home", "store"):
-                raise ValueError
-        except (ValueError, UnicodeDecodeError):
-            self.send_error(400)
-            return
-        try:
-            code, payload = open_guest(int(match[1]), match[3], data["action"])
-        except RuntimeError as error:
-            code, payload = 503, {"message": str(error)}
-        except (OSError, subprocess.SubprocessError):
-            code, payload = 503, {"message": "السيرفر لم يتمكّن من تشغيل الجهاز. راجع سجل المساحة."}
-        self.json(code, payload)
+            if SH.poll() is not None: SH=_spawn()
+            SH.stdin.write((c+"\n").encode());SH.stdin.flush()
+        except Exception:
+            try:
+                SH=_spawn();SH.stdin.write((c+"\n").encode());SH.stdin.flush()
+            except Exception: pass
+def handle(m):
+    try:
+        a=m["a"];X=lambda k:int(float(m.get(k,0))*SZ[0]);Y=lambda k:int(float(m.get(k,0))*SZ[1])
+        if a=="tap": sh("input tap %d %d"%(X("x"),Y("y")) if not m.get("d") else "input swipe %d %d %d %d %d"%(X("x"),Y("y"),X("x"),Y("y"),int(m["d"])))
+        elif a=="swipe": sh("input swipe %d %d %d %d %d"%(X("x"),Y("y"),X("x2"),Y("y2"),int(m.get("d",200))))
+        elif a=="key" and re.fullmatch(r"\d{1,3}",str(m.get("k"))): sh("input keyevent "+str(m["k"]))
+    except Exception: pass
+async def cli(r,w):
+    try:
+        h=(await r.readuntil(b"\r\n\r\n")).decode();k=re.search(r"Sec-WebSocket-Key: (.+)\r",h,re.I).group(1).strip()
+        acc=base64.b64encode(hashlib.sha1((k+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
+        w.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n"%acc).encode());await w.drain()
+        async def _pg():
+            while True:
+                await asyncio.sleep(20)
+                w.write(b"\x89\x00");await w.drain()
+        pt=asyncio.ensure_future(_pg())
+        while True:
+            b=await r.readexactly(2);op=b[0]&15;ln=b[1]&127
+            if ln==126: ln=int.from_bytes(await r.readexactly(2),"big")
+            elif ln==127: ln=int.from_bytes(await r.readexactly(8),"big")
+            mk=await r.readexactly(4) if b[1]&128 else b"\0\0\0\0";d=bytearray(await r.readexactly(ln))
+            for i in range(ln): d[i]^=mk[i%4]
+            if op==8: break
+            if op==9: w.write(b"\x8a\x00");continue
+            if op==1: handle(_j.loads(d.decode()))
+    except Exception: pass
+    try: pt.cancel()
+    except Exception: pass
+    try: w.close()
+    except Exception: pass
+def runws():
+    l=asyncio.new_event_loop();asyncio.set_event_loop(l)
+    s=l.run_until_complete(asyncio.start_server(cli,"127.0.0.1",PW));l.run_forever()
+threading.Thread(target=runws,daemon=True).start()
+ThreadingHTTPServer(("127.0.0.1",PH),H).serve_forever()
 
-
-def caddyfile(origin, controller_port=6090):
-    routes = []
-    for slot in range(1, 11):
-        routes.append(f"""        handle_path /s/{slot}/view/* {{
-            reverse_proxy 127.0.0.1:{6100 + slot}
-        }}""")
-    return """{
-    admin off
-    skip_install_trust
-    auto_https disable_redirects
-}
-""" + origin + """ {
-    bind {$SAM_BIND_IP:127.0.0.1}
-    tls internal
-    header {
-        X-Frame-Options DENY
-        Content-Security-Policy "frame-ancestors 'none'"
-        Referrer-Policy no-referrer
-        X-Content-Type-Options nosniff
-    }
-    route {
-        @badOrigin {
-            header Origin *
-            not header Origin ORIGIN
-        }
-        respond @badOrigin 403
-        basicauth {
-            sam {$SAM_PASSWORD_HASH}
-        }
-ROUTES
-        handle {
-            reverse_proxy 127.0.0.1:PORT
-        }
-    }
-}
-""".replace("ORIGIN", origin).replace("ROUTES", "\n".join(routes)).replace(":PORT", f":{controller_port}")
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["serve", "caddyfile"])
-    parser.add_argument("--origin", type=origin_value, required=True)
-    parser.add_argument("--port", type=int, default=6090, choices=range(1024,65536), metavar="PORT")
-    args = parser.parse_args()
-    if args.command == "caddyfile":
-        print(caddyfile(args.origin, args.port))
-    else:
-        server = ThreadingHTTPServer(("127.0.0.1", args.port), Controller)
-        server.public_origin = args.origin
-        def stop(signum, frame):
-            raise SystemExit(0)
-
-        signal.signal(signal.SIGTERM, stop)
-        signal.signal(signal.SIGHUP, stop)
-        try:
-            server.serve_forever()
-        finally:
-            STOPPING.set()
-            server.server_close()
-            with LOCK:
-                children = [child for child in WORKERS.values() if child.poll() is None]
-            for child in children:
-                child.terminate()
-            # slot.py stops its viewer and emulator process groups, and flushes guest data.
-            for child in children:
-                child.wait()
