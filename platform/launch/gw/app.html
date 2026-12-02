@@ -22,9 +22,7 @@ setInterval(prep,500);
 var lastFix=0;
 function fixTracker(){var now=Date.now();if(now-lastFix<4000)return;try{var d=f.contentDocument,w=f.contentWindow;if(!d||!d.body)return;
 if(d.querySelector("canvas"))return;
-var a=d.querySelector('a[href*="action=stream"]');
-if(a){lastFix=now;w.location.href=a.getAttribute("href");return}
-if(/aDevice Tracker/.test(d.body.textContent||"")){lastFix=now;w.location.replace(PURL)}}catch(e){}}
+if(/aDevice Tracker/.test(d.body.textContent||"")||d.querySelector("#f")){lastFix=now;w.location.replace(PURL)}}catch(e){}}
 setInterval(fixTracker,1200);
 var iw=null,pend=[];function conn(){try{iw=new WebSocket("wss://"+location.host+"/inws?"+TQ);iw.onopen=function(){while(pend.length)iw.send(pend.shift());clearInterval(window.__hb);window.__hb=setInterval(function(){try{if(iw&&iw.readyState==1)iw.send("{\"a\":\"ping\"}")}catch(e){}},15000)};iw.onclose=function(){iw=null;setTimeout(conn,1000)}}catch(e){}}conn();
 function send(q){var p=new URLSearchParams(q),m={};p.forEach(function(v,k){m[k]=v});var s=JSON.stringify(m);if(iw&&iw.readyState==1)iw.send(s);else{pend.push(s);if(pend.length>5)pend.shift();fetch("/in?"+TQ+"&"+q,{cache:"no-store"}).catch(function(){})}}
