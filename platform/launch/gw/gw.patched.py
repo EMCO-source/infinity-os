@@ -247,16 +247,13 @@ class H(BaseHTTPRequestHandler):
             s.send_response(204);s.end_headers();return
         if u.path=="/launch":
             pkg=g("pkg");cid=g("clone");url=g("url");tq=g("t");ck="inf_t=%s; Path=/; Max-Age=43200; Secure; HttpOnly; SameSite=Lax"%tq if tq and re.fullmatch(r"[A-Za-z0-9]{1,200}",tq) else None
-            if tq:  # move the token out of the URL: set cookie, redirect to the clean URL
-                s.send_response(302);s.send_header("Location","/launch?"+urllib.parse.urlencode({k:v for k,v in (("pkg",pkg),("clone",cid),("url",url),("json",g("json"))) if v}))
-                if ck: s.send_header("Set-Cookie",ck)
-                s.send_header("Cache-Control","no-store");s.end_headers();return
             st=open_url(url) if url else launch(pkg,cid)
             if g("json"):
                 b=_j.dumps({"status":st}).encode();s.send_response(200);s.send_header("Content-Type","application/json");s.send_header("Cache-Control","no-store");s.end_headers();s.wfile.write(b);return
             if st in ("invalid_package","invalid_clone","invalid_url"): s.send_response(400);s.end_headers();return
             s.send_response(302);s.send_header("Cache-Control","no-store")
-            s.send_header("Location","/" if st in ("started","unverified") else APP+"/home.html?"+urllib.parse.urlencode({"notice":st if st in ("not_installed","clone_limit") else "cannot_open","pkg":pkg}))
+            if ck: s.send_header("Set-Cookie",ck)
+            s.send_header("Location",("/?t="+tq if (tq and ck) else "/") if st in ("started","unverified") else APP+"/home.html?"+urllib.parse.urlencode({"notice":st if st in ("not_installed","clone_limit") else "cannot_open","pkg":pkg}))
             s.end_headers();return
         pkg=g("pkg")
         if LEGACY and re.fullmatch(r"[A-Za-z0-9_.]{1,100}",pkg):
@@ -284,6 +281,14 @@ def sh(c):
             try:
                 SH=_spawn();SH.stdin.write((c+"\n").encode());SH.stdin.flush()
             except Exception: pass
+_mtl=threading.Lock();_mtt=[None]
+def _mt(a,x,y):
+    sh("input touchscreen motionevent %s %d %d"%({"md":"DOWN","mv":"MOVE","mu":"UP"}[a],x,y))
+    with _mtl:
+        if _mtt[0]: _mtt[0].cancel()
+        _mtt[0]=None
+        if a!="mu":
+            _mtt[0]=threading.Timer(1.5,lambda:sh("input touchscreen motionevent UP %d %d"%(x,y)));_mtt[0].daemon=True;_mtt[0].start()
 def handle(m):
     try:
         a=m["a"];X=lambda k:int(float(m.get(k,0))*SZ[0]);Y=lambda k:int(float(m.get(k,0))*SZ[1])
@@ -293,6 +298,7 @@ def handle(m):
             v=str(m.get("v",""))
             if 0<len(v)<=4000 and re.fullmatch(r"[\x20-\x7e]+",v): sh("input text "+shq(v.replace(" ","%s")))
             elif 0<len(v)<=4000: threading.Thread(target=clipcall,args=("paste",v),daemon=True).start()
+        elif a in ("md","mv","mu"): _mt(a,X("x"),Y("y"))
         elif a=="key" and re.fullmatch(r"\d{1,3}",str(m.get("k"))): sh("input keyevent "+str(m["k"]))
     except Exception: pass
 async def cli(r,w):
